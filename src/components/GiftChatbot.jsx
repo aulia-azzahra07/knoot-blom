@@ -17,9 +17,21 @@ export default function GiftChatbot({
   onSelectProduct,
   onAddToCart,
   onNavigate,
-  showToast
+  showToast,
+  isOpenControlled = undefined,
+  onOpenChange = null,
+  hideLauncher = false
 }) {
-  const [isOpen, setIsOpen] = useState(false);
+  const [internalOpen, setInternalOpen] = useState(false);
+  const isOpen = isOpenControlled !== undefined ? isOpenControlled : internalOpen;
+  const setIsOpen = (val) => {
+    const next = typeof val === 'function' ? val(isOpen) : val;
+    if (onOpenChange) {
+      onOpenChange(next);
+    } else {
+      setInternalOpen(next);
+    }
+  };
   const [hasUnread, setHasUnread] = useState(true);
   const [inputText, setInputText] = useState('');
   const [isTyping, setIsTyping] = useState(false);
@@ -231,31 +243,33 @@ export default function GiftChatbot({
 
   return (
     <>
-      {/* Floating Launcher Button */}
-      <div className="chatbot-launcher-container">
-        {!isOpen && hasUnread && (
-          <div className="chatbot-floating-badge" onClick={handleOpenToggle}>
-            <span>Tanya BloomBot! 🌸</span>
-          </div>
-        )}
-        <button
-          className={`chatbot-launcher-btn ${isOpen ? 'active' : ''}`}
-          onClick={handleOpenToggle}
-          aria-label="Tanya BloomBot"
-          title="Tanya Rekomendasi Kado ke BloomBot"
-        >
-          {isOpen ? (
-            <X size={24} />
-          ) : (
-            <>
-              <MessageCircle size={26} />
-              <span className="chatbot-sparkle-icon">
-                <Sparkles size={14} />
-              </span>
-            </>
+      {/* Floating Launcher Button (disembunyikan di halaman Checkout / saat drawer/modal terbuka) */}
+      {(!hideLauncher || isOpen) && (
+        <div className="chatbot-launcher-container">
+          {!isOpen && hasUnread && (
+            <div className="chatbot-floating-badge" onClick={handleOpenToggle}>
+              <span>Tanya BloomBot! 🌸</span>
+            </div>
           )}
-        </button>
-      </div>
+          <button
+            className={`chatbot-launcher-btn ${isOpen ? 'active' : ''}`}
+            onClick={handleOpenToggle}
+            aria-label="Tanya BloomBot"
+            title="Tanya Rekomendasi Kado ke BloomBot"
+          >
+            {isOpen ? (
+              <X size={24} />
+            ) : (
+              <>
+                <MessageCircle size={26} />
+                <span className="chatbot-sparkle-icon">
+                  <Sparkles size={14} />
+                </span>
+              </>
+            )}
+          </button>
+        </div>
+      )}
 
       {/* Chat Window Drawer / Modal */}
       {isOpen && (

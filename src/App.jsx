@@ -32,7 +32,13 @@ import {
   resolveUserProfileFromSession,
   logoutUser
 } from './services/authService';
-import { CheckCircle2 } from 'lucide-react';
+import {
+  parseRouteFromPath,
+  viewToPath,
+  getLogicalParentRoute,
+  getPageBackBarTitle
+} from './utils/router';
+import { CheckCircle2, ArrowLeft } from 'lucide-react';
 import './App.css';
 
 // Filter untuk membuang otomatis sisa item produk yang sudah tidak tersedia dari localStorage
@@ -69,6 +75,124 @@ export default function App() {
   const pendingViewRef = useRef(null);
   const lastNavigatedUserIdRef = useRef(null);
 
+  // ── URL ROUTING & MODAL BACK-BUTTON STACK ────────────────────────────
+  const initialRoute = useRef(null);
+  if (!initialRoute.current) {
+    const parsed = parseRouteFromPath(window.location.pathname);
+    if (parsed.legacyRedirect) {
+      try {
+        window.history.replaceState({ kbIdx: 0, view: parsed.view, productParam: null, orderParam: null, modal: null }, '', parsed.legacyRedirect);
+      } catch {}
+    }
+    initialRoute.current = parsed;
+  }
+
+  const [currentView, setCurrentView] = useState(initialRoute.current.view);
+  const [routeProductParam, setRouteProductParam] = useState(initialRoute.current.productParam);
+  const [routeOrderParam, setRouteOrderParam] = useState(initialRoute.current.orderParam);
+  const [selectedProduct, setSelectedProduct] = useState(null);
+
+  // Satu sumber untuk overlay/modal aktif agar tombol Back HP menutup modal lebih dulu
+  const [activeModal, setActiveModal] = useState(null); // null | 'menu' | 'cart' | 'custom-order' | 'chatbot'
+  const activeModalRef = useRef(null);
+  const historyIdxRef = useRef(
+    typeof window.history.state?.kbIdx === 'number' ? window.history.state.kbIdx : 0
+  );
+  const scrollPositionsRef = useRef(new Map());
+
+  useEffect(() => {
+    activeModalRef.current = activeModal;
+  }, [activeModal]);
+
+  const isMobileMenuOpen = activeModal === 'menu';
+  const isCartOpen = activeModal === 'cart';
+  const isCustomOrderOpen = activeModal === 'custom-order';
+  const isChatbotOpen = activeModal === 'chatbot';
+
+  const openModal = (modalName) => {
+    if (activeModalRef.current === modalName) return;
+    setActiveModal(modalName);
+    activeModalRef.current = modalName;
+    try {
+      const baseState = window.history.state || {
+        kbIdx: historyIdxRef.current,
+        view: currentView,
+        productParam: routeProductParam,
+        orderParam: routeOrderParam
+      };
+      window.history.pushState({ ...baseState, modal: modalName }, '', window.location.pathname);
+    } catch {}
+  };
+
+  const closeModal = () => {
+    if (!activeModalRef.current) return;
+    setActiveModal(null);
+    activeModalRef.current = null;
+    try {
+      if (window.history.state?.modal) {
+        window.history.back();
+      }
+    } catch {}
+  };
+
+  const navigateTo = (viewId, { categoryId = null, product = null, orderId = null, replace = false } = {}) => {
+    const safeView = viewId === 'diy-kit' ? 'shop' : viewId;
+    const safeCategory = categoryId === 'diy-kit' || categoryId === 'alat-benang' ? 'all' : categoryId;
+    if (safeCategory && safeCategory !== 'all') {
+      setSelectedCategory(safeCategory);
+    }
+
+    const nextProductParam =
+      safeView === 'product-detail'
+        ? product?.slug || product?.id || routeProductParam || null
+        : null;
+    const nextOrderParam = safeView === 'account' ? orderId || null : null;
+
+    if (product) {
+      setSelectedProduct(product);
+    }
+
+    // Simpan posisi scroll halaman saat ini sebelum berpindah
+    scrollPositionsRef.current.set(historyIdxRef.current, window.scrollY || 0);
+
+    const targetPath = viewToPath(safeView, {
+      product,
+      productParam: nextProductParam,
+      orderId: nextOrderParam
+    });
+
+    const hadModal = Boolean(activeModalRef.current || window.history.state?.modal);
+    if (activeModalRef.current) {
+      setActiveModal(null);
+      activeModalRef.current = null;
+    }
+
+    try {
+      if (replace || hadModal) {
+        const nextIdx = hadModal && !replace ? historyIdxRef.current + 1 : historyIdxRef.current;
+        historyIdxRef.current = nextIdx;
+        window.history.replaceState(
+          { kbIdx: nextIdx, view: safeView, productParam: nextProductParam, orderParam: nextOrderParam, modal: null },
+          '',
+          targetPath
+        );
+      } else if (window.location.pathname !== targetPath || currentView !== safeView) {
+        const nextIdx = historyIdxRef.current + 1;
+        historyIdxRef.current = nextIdx;
+        window.history.pushState(
+          { kbIdx: nextIdx, view: safeView, productParam: nextProductParam, orderParam: nextOrderParam, modal: null },
+          '',
+          targetPath
+        );
+      }
+    } catch {}
+
+    setCurrentView(safeView);
+    setRouteProductParam(nextProductParam);
+    setRouteOrderParam(nextOrderParam);
+    window.scrollTo({ top: 0, behavior: 'auto' });
+  };
+
   const navigateAfterLogin = (userProfile) => {
     if (!userProfile) return;
     const targetView = pendingViewRef.current;
@@ -77,21 +201,38 @@ export default function App() {
 
     if (userProfile.role === 'admin') {
       setAdminStorePreview(false);
-      setCurrentView('admin');
+      navigateTo('admin', { replace: true });
       return;
     }
 
     setAdminStorePreview(false);
     if (targetView && targetView !== 'admin' && targetView !== 'login') {
-      setCurrentView(targetView);
+      navigateTo(targetView, { replace: true });
     } else {
-      setCurrentView('home');
+      navigateTo('home', { replace: true });
     }
   };
 
   // Cek sesi Supabase sekali lewat getSession(), lalu sinkronkan via onAuthStateChange
   useEffect(() => {
     let isMounted = true;
+
+    // Inisialisasi state history awal
+    try {
+      if (!window.history.state || typeof window.history.state.kbIdx !== 'number') {
+        window.history.replaceState(
+          {
+            kbIdx: 0,
+            view: initialRoute.current.view,
+            productParam: initialRoute.current.productParam,
+            orderParam: initialRoute.current.orderParam,
+            modal: null
+          },
+          '',
+          window.location.pathname
+        );
+      }
+    } catch {}
 
     // Bersihkan key auth/role lama buatan aplikasi tanpa menyentuh key sesi Supabase (sb-*-auth-token)
     clearLegacyAuthStorage();
@@ -103,7 +244,10 @@ export default function App() {
         if (userProfile?.role === 'admin') {
           lastNavigatedUserIdRef.current = userProfile.id;
           setAdminStorePreview(false);
-          setCurrentView((prev) => (prev === 'home' || prev === 'login' || prev === 'account' ? 'admin' : prev));
+          const cur = parseRouteFromPath(window.location.pathname).view;
+          if (cur === 'home' || cur === 'login' || cur === 'account') {
+            navigateTo('admin', { replace: true });
+          }
         }
       })
       .finally(() => {
@@ -120,13 +264,7 @@ export default function App() {
         setAdminStorePreview(false);
         setOrders([]);
         setOrdersError(null);
-        setCurrentView('home');
-        try {
-          const p = window.location.pathname.toLowerCase();
-          if (p === '/lacak-pesanan' || p === '/admin' || p.startsWith('/admin/')) {
-            window.history.replaceState({}, '', '/');
-          }
-        } catch {}
+        navigateTo('home', { replace: true });
         return;
       }
 
@@ -267,47 +405,67 @@ export default function App() {
     };
   }, [authLoading, currentUser?.id]);
 
-  // ── NAVIGASI ─────────────────────────────────────────────────────────
-  const [currentView, setCurrentView] = useState(() => {
-    try {
-      const path = window.location.pathname.toLowerCase();
-      if (path === '/diy-kit' || path.startsWith('/diy-kit/')) {
-        window.history.replaceState({}, '', '/');
-        return 'shop';
-      }
-      if (path === '/admin' || path.startsWith('/admin/')) {
-        return 'admin';
-      }
-      if (path === '/lacak-pesanan') return 'account';
-    } catch {}
-    return 'home';
-  });
-  const [selectedProduct, setSelectedProduct] = useState(null);
-
-  // Dengarkan tombol Back/Forward browser untuk route /lacak-pesanan, /admin, dan redirect route lama
+  // ── NAVIGASI POPSTATE (Back/Forward Browser & Tombol Back HP) ────────
   useEffect(() => {
-    const handlePopState = () => {
-      const path = window.location.pathname.toLowerCase();
-      if (path === '/diy-kit' || path.startsWith('/diy-kit/')) {
-        window.history.replaceState({}, '', '/');
-        setCurrentView('shop');
+    const handlePopState = (event) => {
+      const state = event.state || {};
+
+      // Jika state memiliki modal, buka modal tersebut
+      if (state.modal) {
+        setActiveModal(state.modal);
+        activeModalRef.current = state.modal;
         return;
       }
-      if (path === '/admin' || path.startsWith('/admin/')) {
-        setCurrentView('admin');
-        return;
+
+      // Jika sebelumnya modal sedang terbuka, tutup modal terlebih dulu tanpa pindah halaman
+      if (activeModalRef.current) {
+        setActiveModal(null);
+        activeModalRef.current = null;
+        const parsedNow = parseRouteFromPath(window.location.pathname);
+        if (
+          parsedNow.view === currentView &&
+          parsedNow.productParam === routeProductParam &&
+          parsedNow.orderParam === routeOrderParam
+        ) {
+          return;
+        }
       }
-      if (path === '/lacak-pesanan') {
-        setCurrentView('account');
+
+      const parsed = parseRouteFromPath(window.location.pathname);
+      if (parsed.legacyRedirect) {
+        try {
+          window.history.replaceState({ kbIdx: state.kbIdx ?? 0, view: parsed.view, modal: null }, '', parsed.legacyRedirect);
+        } catch {}
       }
+
+      const nextIdx = typeof state.kbIdx === 'number' ? state.kbIdx : 0;
+      historyIdxRef.current = nextIdx;
+      setCurrentView(parsed.view);
+      setRouteProductParam(parsed.productParam);
+      setRouteOrderParam(parsed.orderParam);
+
+      // Pulihkan posisi scroll saat kembali ke halaman sebelumnya
+      const savedY = scrollPositionsRef.current.get(nextIdx) ?? 0;
+      requestAnimationFrame(() => {
+        window.scrollTo(0, savedY);
+      });
     };
+
     window.addEventListener('popstate', handlePopState);
     return () => window.removeEventListener('popstate', handlePopState);
-  }, []);
+  }, [currentView, routeProductParam, routeOrderParam]);
 
   useEffect(() => {
     if (products.length > 0) {
       setSelectedProduct((prev) => {
+        if (routeProductParam) {
+          const byParam = products.find(
+            (p) =>
+              String(p.slug || '').toLowerCase() === String(routeProductParam).toLowerCase() ||
+              String(p.id) === String(routeProductParam)
+          );
+          if (byParam) return byParam;
+        }
         if (!prev) return products[0];
         return products.find((p) => p.id === prev.id || p.slug === prev.slug) || products[0];
       });
@@ -375,7 +533,7 @@ export default function App() {
         return changed ? synced : prev;
       });
     }
-  }, [products]);
+  }, [products, routeProductParam]);
 
   const [selectedCategory, setSelectedCategory] = useState('all');
   const [searchQuery, setSearchQuery] = useState('');
@@ -394,10 +552,7 @@ export default function App() {
       (currentView === 'account' || window.location.pathname === '/lacak-pesanan')
     ) {
       setAdminStorePreview(false);
-      setCurrentView('admin');
-      if (window.location.pathname === '/lacak-pesanan') {
-        window.history.replaceState({}, '', '/');
-      }
+      navigateTo('admin', { replace: true });
       showToast('👑 Halaman Lacak Pesanan hanya untuk pembeli. Dialihkan ke Panel Admin.');
       return;
     }
@@ -406,7 +561,7 @@ export default function App() {
     if (PROTECTED_VIEWS.includes(currentView) && !currentUser) {
       pendingViewRef.current = currentView;
       showToast('⚠️ Silakan login terlebih dahulu untuk mengakses halaman ini.');
-      setCurrentView('login');
+      navigateTo('login', { replace: true });
       return;
     }
 
@@ -414,37 +569,16 @@ export default function App() {
     if (ADMIN_ONLY_VIEWS.includes(currentView)) {
       if (!currentUser) {
         pendingViewRef.current = 'admin';
-        try {
-          if (window.location.pathname.toLowerCase().startsWith('/admin')) {
-            window.history.replaceState({}, '', '/');
-          }
-        } catch {}
         showToast('⚠️ Silakan login sebagai Admin untuk membuka Panel Admin.');
-        setCurrentView('login');
+        navigateTo('login', { replace: true });
         return;
       }
       if (currentUser.role !== 'admin') {
-        try {
-          if (window.location.pathname.toLowerCase().startsWith('/admin')) {
-            window.history.replaceState({}, '', '/');
-          }
-        } catch {}
         showToast('⛔ Halaman Admin hanya untuk Admin Toko.');
-        setCurrentView('home');
+        navigateTo('home', { replace: true });
         return;
       }
     }
-
-    // Sinkronkan URL /lacak-pesanan khusus untuk customer yang login
-    try {
-      if (currentView === 'account' && currentUser && currentUser.role !== 'admin') {
-        if (window.location.pathname !== '/lacak-pesanan') {
-          window.history.replaceState({}, '', '/lacak-pesanan');
-        }
-      } else if (window.location.pathname === '/lacak-pesanan') {
-        window.history.replaceState({}, '', '/');
-      }
-    } catch {}
   }, [currentView, currentUser, authLoading]);
 
   // ── KERANJANG ─────────────────────────────────────────────────────────
@@ -460,7 +594,6 @@ export default function App() {
     } catch {}
     return [];
   });
-  const [isCartOpen, setIsCartOpen] = useState(false);
 
   useEffect(() => {
     try { localStorage.setItem('kb_cart', JSON.stringify(cartItems)); } catch {}
@@ -485,7 +618,6 @@ export default function App() {
   }, [wishlist]);
 
   // ── MODALS & TOAST ────────────────────────────────────────────────────
-  const [isCustomOrderOpen, setIsCustomOrderOpen] = useState(false);
   const [activeOrderForChat, setActiveOrderForChat] = useState(null);
   const [toasts, setToasts] = useState([]);
 
@@ -505,19 +637,17 @@ export default function App() {
 
     if (targetMode === 'admin') {
       setAdminStorePreview(false);
-      setCurrentView('admin');
+      navigateTo('admin');
     } else {
       setAdminStorePreview(true);
-      if (currentView === 'admin') setCurrentView('home');
+      if (currentView === 'admin') navigateTo('home');
     }
-    window.scrollTo({ top: 0, behavior: 'smooth' });
   };
 
   const handleLoginSuccess = (userProfile) => {
     if (!userProfile) return;
     setCurrentUser(userProfile);
     navigateAfterLogin(userProfile);
-    window.scrollTo({ top: 0, behavior: 'smooth' });
   };
 
   const handleLogout = async () => {
@@ -532,13 +662,7 @@ export default function App() {
     setAdminStorePreview(false);
     setOrders([]);
     setOrdersError(null);
-    setCurrentView('home');
-    try {
-      const p = window.location.pathname.toLowerCase();
-      if (p === '/lacak-pesanan' || p === '/admin' || p.startsWith('/admin/')) {
-        window.history.replaceState({}, '', '/');
-      }
-    } catch {}
+    navigateTo('home', { replace: true });
     showToast('Anda telah keluar dari akun.');
   };
 
@@ -778,8 +902,7 @@ export default function App() {
     if (!currentUser) {
       pendingViewRef.current = currentView === 'login' ? 'account-wishlist' : currentView;
       showToast('⚠️ Silakan login terlebih dahulu untuk menyimpan Wishlist.');
-      setCurrentView('login');
-      window.scrollTo({ top: 0, behavior: 'smooth' });
+      navigateTo('login');
       return;
     }
     if (wishlist.includes(product.id)) {
@@ -793,20 +916,29 @@ export default function App() {
 
   // Navigate to Product Detail
   const handleSelectProduct = (product) => {
-    setSelectedProduct(product);
-    setCurrentView('product-detail');
-    window.scrollTo({ top: 0, behavior: 'smooth' });
+    navigateTo('product-detail', { product });
   };
 
   // General Navigation
   const handleNavigate = (viewId, categoryId = 'all') => {
-    const safeView = viewId === 'diy-kit' ? 'shop' : viewId;
-    const safeCategory = categoryId === 'diy-kit' ? 'all' : categoryId;
-    if (safeCategory !== 'all') {
-      setSelectedCategory(safeCategory);
+    navigateTo(viewId, { categoryId });
+  };
+
+  // Tombol "← Kembali" di HP: tutup modal dulu -> history.back() -> parent logis jika direct link
+  const handleMobileBack = () => {
+    if (activeModalRef.current) {
+      closeModal();
+      return;
     }
-    setCurrentView(safeView);
-    window.scrollTo({ top: 0, behavior: 'smooth' });
+    if (historyIdxRef.current > 0) {
+      window.history.back();
+      return;
+    }
+    const parent = getLogicalParentRoute(currentView, { orderParam: routeOrderParam });
+    navigateTo(parent.view, { orderId: parent.orderParam || null, replace: true });
+    if (parent.openCart) {
+      setTimeout(() => openModal('cart'), 0);
+    }
   };
 
   const totalCartCount = cartItems.reduce((acc, item) => acc + item.quantity, 0);
@@ -842,16 +974,39 @@ export default function App() {
           onSwitchRole={handleSwitchRole}
           pendingOrdersCount={currentUser ? pendingOrdersCount : 0}
           currentView={currentView}
-          setCurrentView={setCurrentView}
+          setCurrentView={(viewId) => navigateTo(viewId)}
           cartCount={totalCartCount}
           wishlistCount={currentUser ? wishlist.length : 0}
-          onOpenCart={() => setIsCartOpen(true)}
+          onOpenCart={() => openModal('cart')}
           searchQuery={searchQuery}
           setSearchQuery={setSearchQuery}
           onSelectCategory={setSelectedCategory}
           currentUser={currentUser}
           onLogout={handleLogout}
+          mobileMenuOpen={isMobileMenuOpen}
+          onOpenMobileMenu={() => openModal('menu')}
+          onCloseMobileMenu={closeModal}
         />
+      )}
+
+      {/* Bar Tombol "← Kembali" khusus Mobile di semua halaman selain Home */}
+      {currentView !== 'home' && (
+        <div className="mobile-back-bar">
+          <div className="container mobile-back-bar-inner">
+            <button
+              type="button"
+              className="mobile-back-btn"
+              onClick={handleMobileBack}
+              aria-label="Kembali ke halaman sebelumnya"
+            >
+              <ArrowLeft size={18} />
+              <span>Kembali</span>
+            </button>
+            <span className="mobile-back-page-title">
+              {getPageBackBarTitle(currentView, { orderParam: routeOrderParam })}
+            </span>
+          </div>
+        </div>
       )}
 
       {/* 2. Main View Switcher */}
@@ -891,7 +1046,7 @@ export default function App() {
             wishlist={currentUser ? wishlist : []}
             onToggleWishlist={handleToggleWishlist}
             onNavigate={handleNavigate}
-            onOpenCustomOrder={() => setIsCustomOrderOpen(true)}
+            onOpenCustomOrder={() => openModal('custom-order')}
           />
         )}
 
@@ -916,7 +1071,7 @@ export default function App() {
             onAddToCart={handleAddToCart}
             wishlist={currentUser ? wishlist : []}
             onToggleWishlist={handleToggleWishlist}
-            onBackToShop={() => setCurrentView('shop')}
+            onBackToShop={() => navigateTo('shop')}
             showToast={showToast}
           />
         )}
@@ -925,9 +1080,15 @@ export default function App() {
           <CheckoutPage
             cartItems={cartItems}
             products={products}
-            onBackToCart={() => {
-              if (cartItems.length > 0) setIsCartOpen(true);
-              setCurrentView('shop');
+            onBackToCart={(target) => {
+              if (target === 'account-replace' || target === 'account') {
+                navigateTo('account', { replace: true });
+                return;
+              }
+              navigateTo('shop');
+              if (cartItems.length > 0) {
+                setTimeout(() => openModal('cart'), 0);
+              }
             }}
             onOrderSuccess={handleOrderSuccess}
             showToast={showToast}
@@ -958,11 +1119,20 @@ export default function App() {
             onLogout={handleLogout}
             onOpenChatWithOrder={(order) => {
               setActiveOrderForChat(order);
-              setCurrentView('account-chat');
+              navigateTo('account-chat');
             }}
             onUpdateOrderStatus={handleUpdateOrderStatus}
             onNavigate={handleNavigate}
             onReviewSubmitted={refreshProductsAndReviews}
+            selectedOrderId={routeOrderParam}
+            onOpenOrderDetail={(orderId) => navigateTo('account', { orderId })}
+            onCloseOrderDetail={() => {
+              if (historyIdxRef.current > 0 && routeOrderParam) {
+                window.history.back();
+              } else {
+                navigateTo('account', { replace: true });
+              }
+            }}
           />
         )}
 
@@ -972,6 +1142,26 @@ export default function App() {
 
         {currentView === 'blog' && (
           <BlogPage onNavigate={handleNavigate} />
+        )}
+
+        {/* Halaman 404 untuk route tidak dikenal */}
+        {currentView === 'not-found' && (
+          <section className="not-found-view container fade-in">
+            <div className="not-found-card">
+              <span className="not-found-code">404</span>
+              <h1>Halaman Tidak Ditemukan</h1>
+              <p>
+                Maaf, halaman yang kamu cari tidak tersedia atau alamat URL sudah berubah.
+              </p>
+              <button
+                type="button"
+                className="btn-primary"
+                onClick={() => navigateTo('home', { replace: true })}
+              >
+                Kembali ke Home
+              </button>
+            </div>
+          </section>
         )}
       </main>
 
@@ -984,7 +1174,7 @@ export default function App() {
           </div>
         </footer>
       ) : (
-        <Footer setCurrentView={setCurrentView} />
+        <Footer setCurrentView={(viewId) => navigateTo(viewId)} />
       )}
 
       {/* 4. Storefront Features & Modals (Tersedia untuk Guest & Pembeli) */}
@@ -992,28 +1182,26 @@ export default function App() {
         <>
           <CartDrawer
             isOpen={isCartOpen}
-            onClose={() => setIsCartOpen(false)}
+            onClose={closeModal}
             cartItems={cartItems}
             products={products}
             onUpdateQuantity={handleUpdateQuantity}
             onRemoveItem={handleRemoveFromCart}
             onProceedToCheckout={() => {
-              setIsCartOpen(false);
               if (!currentUser) {
                 pendingViewRef.current = 'checkout';
                 showToast('⚠️ Silakan login terlebih dahulu untuk melanjutkan ke Checkout.');
-                setCurrentView('login');
+                navigateTo('login');
               } else {
-                setCurrentView('checkout');
+                navigateTo('checkout');
               }
-              window.scrollTo({ top: 0, behavior: 'smooth' });
             }}
             onSelectProduct={handleSelectProduct}
           />
 
           <CustomOrderModal
             isOpen={isCustomOrderOpen}
-            onClose={() => setIsCustomOrderOpen(false)}
+            onClose={closeModal}
             onAddToCart={handleAddToCart}
             showToast={showToast}
           />
@@ -1024,6 +1212,9 @@ export default function App() {
             onAddToCart={handleAddToCart}
             onNavigate={handleNavigate}
             showToast={showToast}
+            isOpenControlled={isChatbotOpen}
+            onOpenChange={(nextOpen) => (nextOpen ? openModal('chatbot') : closeModal())}
+            hideLauncher={currentView === 'checkout' || Boolean(activeModal)}
           />
         </>
       )}

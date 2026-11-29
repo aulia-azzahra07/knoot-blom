@@ -60,10 +60,20 @@ export default function MyAccountPage({
   onUpdateOrderStatus = null,
   onNavigate = null,
   _onNavigate = null,
-  onReviewSubmitted = null
+  onReviewSubmitted = null,
+  selectedOrderId = null,
+  onOpenOrderDetail = null,
+  onCloseOrderDetail = null
 }) {
   const [currentTab, setCurrentTab] = useState(activeTab || 'orders');
   const [expandedOrderIds, setExpandedOrderIds] = useState({});
+
+  // Sinkronkan tab dengan route URL (/lacak-pesanan, /wishlist, /chat)
+  useEffect(() => {
+    if (activeTab) {
+      setCurrentTab(activeTab);
+    }
+  }, [activeTab]);
 
   // Navigasi Tampilan Tracking: 'list' (Halaman Pesanan Saya) vs 'detail' (Halaman Detail Tracking)
   const [trackingViewMode, setTrackingViewMode] = useState('list');
@@ -370,10 +380,30 @@ export default function MyAccountPage({
     currentUser?.avatar ||
     'https://images.unsplash.com/photo-1534528741775-53994a69daeb?auto=format&fit=crop&w=150&q=80';
 
+  // Sinkronkan URL /pesanan/:orderId dengan tampilan Detail Pesanan / Tracking
+  useEffect(() => {
+    if (!selectedOrderId) {
+      setTrackingViewMode('list');
+      setSelectedTrackingOrder(null);
+      return;
+    }
+    const found = authorizedUserOrders.find(
+      (o) => String(o.id) === String(selectedOrderId) || String(o.dbId) === String(selectedOrderId)
+    );
+    if (found) {
+      setCurrentTab('orders');
+      setSelectedTrackingOrder(found);
+      setTrackingViewMode('detail');
+    }
+  }, [selectedOrderId, userOrders]);
+
   // Handler Buka Detail Tracking Pesanan
   const handleOpenTrackingDetail = (order) => {
     setSelectedTrackingOrder(order);
     setTrackingViewMode('detail');
+    if (onOpenOrderDetail && order?.id) {
+      onOpenOrderDetail(order.id);
+    }
     window.scrollTo({ top: 0, behavior: 'smooth' });
   };
 
@@ -381,6 +411,9 @@ export default function MyAccountPage({
   const handleBackToOrderList = () => {
     setTrackingViewMode('list');
     setSelectedTrackingOrder(null);
+    if (onCloseOrderDetail) {
+      onCloseOrderDetail();
+    }
   };
 
   return (

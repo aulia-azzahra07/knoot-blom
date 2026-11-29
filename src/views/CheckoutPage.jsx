@@ -523,8 +523,43 @@ export default function CheckoutPage({
 
       {/* Success Modal / Invoice */}
       {isSuccessModalOpen && completedOrder && (
-        <div className="modal-backdrop">
-          <div className="order-success-modal fade-in">
+        <div
+          className="modal-backdrop"
+          onClick={() => {
+            setIsSuccessModalOpen(false);
+            onBackToCart('account-replace');
+          }}
+        >
+          <div
+            className="order-success-modal fade-in"
+            style={{ position: 'relative' }}
+            onClick={(e) => e.stopPropagation()}
+          >
+            <button
+              type="button"
+              aria-label="Tutup popup"
+              onClick={() => {
+                setIsSuccessModalOpen(false);
+                onBackToCart('account-replace');
+              }}
+              style={{
+                position: 'absolute',
+                top: '12px',
+                right: '12px',
+                width: '44px',
+                height: '44px',
+                borderRadius: '50%',
+                background: '#FAF4EE',
+                color: '#484F4F',
+                display: 'inline-flex',
+                alignItems: 'center',
+                justifyContent: 'center',
+                fontSize: '18px',
+                fontWeight: 700
+              }}
+            >
+              ✕
+            </button>
             <div className="success-badge-top">
               <CheckCircle2 size={42} color="#059669" />
             </div>
@@ -612,7 +647,7 @@ export default function CheckoutPage({
                 className="btn-primary"
                 onClick={() => {
                   setIsSuccessModalOpen(false);
-                  onBackToCart('account');
+                  onBackToCart('account-replace');
                 }}
               >
                 <span>Lihat Pesanan di Akun Saya</span>
