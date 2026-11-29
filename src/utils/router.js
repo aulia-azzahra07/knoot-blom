@@ -47,9 +47,6 @@ export const parseRouteFromPath = (rawPathname = '/') => {
   if (lower === '/about' || lower === '/tentang') {
     return { view: 'about', productParam: null, orderParam: null, legacyRedirect: null };
   }
-  if (lower === '/blog') {
-    return { view: 'blog', productParam: null, orderParam: null, legacyRedirect: null };
-  }
   if (lower === '/admin' || lower.startsWith('/admin/')) {
     return { view: 'admin', productParam: null, orderParam: null, legacyRedirect: null };
   }
@@ -79,8 +76,6 @@ export const viewToPath = (view, { product = null, productParam = null, orderId 
       return '/login';
     case 'about':
       return '/about';
-    case 'blog':
-      return '/blog';
     case 'admin':
       return '/admin';
     default:
@@ -113,8 +108,6 @@ export const getPageBackBarTitle = (view, { orderParam = null } = {}) => {
       return 'Masuk / Daftar';
     case 'about':
       return 'Tentang Kami';
-    case 'blog':
-      return 'Blog & Tips Rajut';
     case 'admin':
       return 'Panel Admin';
     case 'not-found':

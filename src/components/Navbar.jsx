@@ -49,7 +49,6 @@ export default function Navbar({
     ...(!isAdminUser
       ? [{ id: 'account', label: 'Lacak Pesanan', badge: currentUser ? pendingOrdersCount : 0 }]
       : []),
-    { id: 'blog', label: 'Blog' },
     { id: 'about', label: 'About' }
   ];
 

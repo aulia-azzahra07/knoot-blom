@@ -4818,131 +4818,6 @@
 }
 
 /* =======================================================
-   BLOG VIEW
-======================================================= */
-.blog-page-view {
-  padding: 30px 20px 70px;
-}
-
-.blog-posts-grid {
-  display: grid;
-  grid-template-columns: repeat(3, 1fr);
-  gap: 28px;
-  margin-bottom: 50px;
-}
-
-.blog-card {
-  background-color: var(--color-card);
-  border-radius: var(--radius-lg);
-  border: 1px solid var(--color-border);
-  overflow: hidden;
-  box-shadow: var(--shadow-sm);
-  display: flex;
-  flex-direction: column;
-  transition: var(--transition);
-}
-
-.blog-card:hover {
-  transform: translateY(-5px);
-  box-shadow: var(--shadow-md);
-  border-color: var(--color-pink);
-}
-
-.blog-img-wrap {
-  width: 100%;
-  aspect-ratio: 16 / 10;
-  overflow: hidden;
-}
-
-.blog-img-wrap img {
-  width: 100%;
-  height: 100%;
-  object-fit: cover;
-  transition: transform 0.4s ease;
-}
-
-.blog-card:hover .blog-img-wrap img {
-  transform: scale(1.05);
-}
-
-.blog-content {
-  padding: 22px;
-  display: flex;
-  flex-direction: column;
-  flex-grow: 1;
-}
-
-.blog-meta-row {
-  display: flex;
-  align-items: center;
-  gap: 8px;
-  font-size: 0.78rem;
-  color: var(--color-text-muted);
-  margin-bottom: 10px;
-}
-
-.blog-meta-item {
-  display: flex;
-  align-items: center;
-  gap: 4px;
-}
-
-.blog-card-title {
-  font-size: 1.15rem;
-  line-height: 1.35;
-  margin-bottom: 10px;
-}
-
-.blog-card-excerpt {
-  font-size: 0.88rem;
-  color: var(--color-text-muted);
-  line-height: 1.6;
-  margin-bottom: 18px;
-  flex-grow: 1;
-}
-
-.blog-read-btn {
-  display: inline-flex;
-  align-items: center;
-  gap: 6px;
-  font-weight: 600;
-  color: var(--color-pink);
-  font-size: 0.9rem;
-  align-self: flex-start;
-}
-
-.blog-newsletter-banner {
-  background: linear-gradient(135deg, #E8FBF2 0%, #FFF0F6 100%);
-  border-radius: var(--radius-xl);
-  padding: 44px;
-  text-align: center;
-  border: 1px solid #C4F1DC;
-}
-
-.blog-newsletter-banner h3 {
-  font-size: 1.8rem;
-  margin-bottom: 10px;
-}
-
-.blog-newsletter-banner p {
-  color: var(--color-text-muted);
-  margin-bottom: 20px;
-}
-
-.newsletter-form-row {
-  display: flex;
-  align-items: center;
-  justify-content: center;
-  gap: 12px;
-  max-width: 480px;
-  margin: 0 auto;
-}
-
-.newsletter-form-row input {
-  flex-grow: 1;
-}
-
-/* =======================================================
    CUSTOM ORDER MODAL
 ======================================================= */
 .modal-backdrop {
@@ -10037,10 +9912,6 @@
     grid-template-columns: repeat(2, 1fr);
   }
 
-  .blog-posts-grid {
-    grid-template-columns: repeat(2, 1fr);
-  }
-
   .visi-misi-grid {
     grid-template-columns: 1fr;
   }
@@ -10454,20 +10325,9 @@
     white-space: nowrap;
   }
 
-  /* ── About & Blog ── */
-  .values-grid,
-  .blog-posts-grid {
+  /* ── About ── */
+  .values-grid {
     grid-template-columns: 1fr;
-  }
-
-  .newsletter-form-row {
-    flex-direction: column;
-    width: 100%;
-  }
-
-  .newsletter-form-row input,
-  .newsletter-form-row button {
-    width: 100%;
   }
 
   /* ── Admin Portal ── */
