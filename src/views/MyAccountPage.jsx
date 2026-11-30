@@ -1530,6 +1530,7 @@ export default function MyAccountPage({
             <div className="account-chat-tab-content fade-in">
               <CustomerAdminChat
                 currentUser={currentUser}
+                orders={userOrders}
                 onNavigate={onNavigate || _onNavigate}
                 showToast={showToast}
                 attachedOrder={selectedOrderForChat}

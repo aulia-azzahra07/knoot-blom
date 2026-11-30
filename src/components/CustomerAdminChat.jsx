@@ -21,6 +21,7 @@ import {
 
 export default function CustomerAdminChat({
   currentUser,
+  orders = [],
   onNavigate,
   showToast,
   attachedOrder = null,
@@ -186,7 +187,11 @@ export default function CustomerAdminChat({
         convId = conv.id;
       }
 
-      const orderIdToAttach = currentAttachedOrder?.id || null;
+      const orderIdToAttach =
+        currentAttachedOrder?.dbId ||
+        currentAttachedOrder?.raw?.id ||
+        currentAttachedOrder?.id ||
+        null;
 
       const inserted = await sendChatMessage({
         conversationId: convId,
@@ -309,19 +314,24 @@ export default function CustomerAdminChat({
 
                   <div className="chat-bubble-content-col">
                     {/* Kartu Pesanan Terkait jika ada order_id */}
-                    {msg.order_id && (
-                      <div className="chat-order-context-card">
-                        <div className="order-context-header">
-                          <Package size={14} color="#E63985" />
-                          <span className="order-context-id">
-                            Pesanan #{msg.order_id}
+                    {msg.order_id && (() => {
+                      const matchedOrder = (orders || []).find(
+                        (o) => String(o.dbId) === String(msg.order_id) || String(o.id) === String(msg.order_id)
+                      );
+                      return (
+                        <div className="chat-order-context-card">
+                          <div className="order-context-header">
+                            <Package size={14} color="#E63985" />
+                            <span className="order-context-id">
+                              Pesanan #{matchedOrder?.id || msg.order_id}
+                            </span>
+                          </div>
+                          <span className="order-context-hint">
+                            Pertanyaan terkait rincian pesanan ini
                           </span>
                         </div>
-                        <span className="order-context-hint">
-                          Pertanyaan terkait rincian pesanan ini
-                        </span>
-                      </div>
-                    )}
+                      );
+                    })()}
 
                     {/* Teks Pesan Aman (Plain Text XSS Free) */}
                     <div className={`chat-bubble ${isMe ? 'bubble-pink' : 'bubble-white'}`}>

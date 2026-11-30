@@ -266,7 +266,11 @@ export default function AdminCustomerChat({
     setSending(true);
 
     try {
-      const orderIdToAttach = currentAttachedOrder?.id || null;
+      const orderIdToAttach =
+        currentAttachedOrder?.dbId ||
+        currentAttachedOrder?.raw?.id ||
+        currentAttachedOrder?.id ||
+        null;
 
       const inserted = await sendChatMessage({
         conversationId: selectedConversation.id,
@@ -518,7 +522,7 @@ export default function AdminCustomerChat({
                               <div className="order-chip-top">
                                 <Package size={14} color="#E63985" />
                                 <span className="order-chip-id">
-                                  Pesanan #{msg.order_id}
+                                  Pesanan #{orderInfo?.id || msg.order_id}
                                 </span>
                                 {orderInfo && (
                                   <span className={`order-status-chip ${orderInfo.status === 'Selesai' ? 'status-green' : 'status-pink'}`}>

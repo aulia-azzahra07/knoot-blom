@@ -127,6 +127,8 @@ export const getConversationMessages = async (conversationId) => {
   return data || [];
 };
 
+const UUID_REGEX = /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i;
+
 /**
  * 4. Mengirim pesan (Customer atau Admin)
  * Validasi <= 1000 karakter, update conversations.last_message & last_message_at
@@ -149,12 +151,32 @@ export const sendChatMessage = async ({
     throw new Error('Data percakapan tidak lengkap.');
   }
 
+  // Pastikan order_id yang dikirim ke kolom UUID `messages.order_id` adalah UUID valid.
+  // Jika masih berupa nomor pesanan (mis. "KB-553120"), cari UUID aslinya di tabel `orders`.
+  let resolvedOrderUuid = null;
+  if (orderId) {
+    const rawOrderId = String(orderId).trim();
+    if (UUID_REGEX.test(rawOrderId)) {
+      resolvedOrderUuid = rawOrderId;
+    } else {
+      const { data: matchedOrder } = await supabase
+        .from('orders')
+        .select('id')
+        .eq('order_number', rawOrderId)
+        .limit(1)
+        .maybeSingle();
+      if (matchedOrder?.id && UUID_REGEX.test(String(matchedOrder.id))) {
+        resolvedOrderUuid = matchedOrder.id;
+      }
+    }
+  }
+
   const payload = {
     conversation_id: conversationId,
     sender_id: senderId,
     sender_role: senderRole,
     content: cleanContent,
-    order_id: orderId || null,
+    order_id: resolvedOrderUuid,
     is_read: false
   };
 
