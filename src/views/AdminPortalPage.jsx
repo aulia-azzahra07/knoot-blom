@@ -1872,7 +1872,7 @@ function ProductFormModal({ editingProduct, onClose, onSave }) {
                   type="number"
                   required
                   min="1"
-                  step="100"
+                  step="1"
                   placeholder="Contoh: 15000"
                   value={price}
                   onChange={(e) => setPrice(e.target.value)}
@@ -1885,7 +1885,7 @@ function ProductFormModal({ editingProduct, onClose, onSave }) {
                 <input
                   type="number"
                   min="0"
-                  step="100"
+                  step="1"
                   placeholder="Kosongkan jika tidak ada harga coret"
                   value={originalPrice}
                   onChange={(e) => setOriginalPrice(e.target.value)}
