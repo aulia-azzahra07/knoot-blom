@@ -27,13 +27,13 @@ export default function CheckoutPage({
   showToast,
   currentUser
 }) {
-  const [fullName, setFullName] = useState('Naila Alfathonah');
-  const [phone, setPhone] = useState('08123456789');
-  const [address, setAddress] = useState('Jl. Melati No. 12, Sekip Jaya, Kemuning');
-  const [province, setProvince] = useState('Sumatera Selatan');
-  const [city, setCity] = useState('Palembang');
-  const [postalCode, setPostalCode] = useState('30111');
-  const [orderNotes, setOrderNotes] = useState('Mohon warna bunganya soft pastel ya kak, untuk kado ulang tahun sahabat.');
+  const [fullName, setFullName] = useState('');
+  const [phone, setPhone] = useState('');
+  const [address, setAddress] = useState('');
+  const [province, setProvince] = useState('');
+  const [city, setCity] = useState('');
+  const [postalCode, setPostalCode] = useState('');
+  const [orderNotes, setOrderNotes] = useState('');
 
   // Shipping selection
   const [shippingMethod, setShippingMethod] = useState('palembang-flat');
@@ -120,6 +120,11 @@ export default function CheckoutPage({
       const verifiedShippingCost = verifiedSubtotal >= 50000 ? 0 : 5000;
       const verifiedTotal = verifiedSubtotal + verifiedShippingCost;
 
+      const provinceAndPostal = [province.trim(), postalCode.trim()].filter(Boolean).join(' ');
+      const formattedAddress = [address.trim(), city.trim(), provinceAndPostal]
+        .filter(Boolean)
+        .join(', ');
+
       let result = null;
       let usedBackend = false;
 
@@ -131,7 +136,7 @@ export default function CheckoutPage({
           body: JSON.stringify({
             customerName: fullName.trim(),
             phone: phone.trim(),
-            address: `${address.trim()}, ${city.trim()}, ${province.trim()} ${postalCode.trim()}`,
+            address: formattedAddress,
             subtotal: verifiedSubtotal,
             shippingCost: verifiedShippingCost,
             total: verifiedTotal,
@@ -171,7 +176,7 @@ export default function CheckoutPage({
         result = await createCashOrderDirectly({
           customerName: fullName.trim(),
           phone: phone.trim(),
-          address: `${address.trim()}, ${city.trim()}, ${province.trim()} ${postalCode.trim()}`,
+          address: formattedAddress,
           subtotal: verifiedSubtotal,
           shippingCost: verifiedShippingCost,
           total: verifiedTotal,
@@ -207,7 +212,7 @@ export default function CheckoutPage({
         customer: {
           name: fullName.trim(),
           phone: phone.trim(),
-          address: `${address.trim()}, ${city.trim()}, ${province.trim()} ${postalCode.trim()}`,
+          address: formattedAddress,
           notes: orderNotes.trim()
         }
       };
@@ -258,7 +263,7 @@ export default function CheckoutPage({
       <div className="checkout-grid-layout">
         {/* Left Column: Delivery & Payment Forms */}
         <div className="checkout-left-col">
-          <form id="checkout-form" onSubmit={handlePlaceOrder}>
+          <form id="checkout-form" onSubmit={handlePlaceOrder} autoComplete="off">
             {/* 1. Data Penerima */}
             <div className="checkout-card">
               <div className="card-header-iconic">
@@ -274,7 +279,8 @@ export default function CheckoutPage({
                     required
                     value={fullName}
                     onChange={(e) => setFullName(e.target.value)}
-                    placeholder="Nama penerima paket"
+                    placeholder="Masukkan nama lengkap penerima"
+                    autoComplete="off"
                   />
                 </div>
 
@@ -285,7 +291,8 @@ export default function CheckoutPage({
                     required
                     value={phone}
                     onChange={(e) => setPhone(e.target.value)}
-                    placeholder="0812xxxxxxx"
+                    placeholder="Contoh: 0812xxxxxxx"
+                    autoComplete="off"
                   />
                 </div>
 
@@ -297,6 +304,7 @@ export default function CheckoutPage({
                     value={address}
                     onChange={(e) => setAddress(e.target.value)}
                     placeholder="Nama jalan, nomor rumah, RT/RW, kelurahan"
+                    autoComplete="off"
                   />
                 </div>
 
@@ -306,6 +314,7 @@ export default function CheckoutPage({
                     value={province}
                     onChange={(e) => setProvince(e.target.value)}
                   >
+                    <option value="">-- Pilih Provinsi --</option>
                     <option value="Sumatera Selatan">Sumatera Selatan</option>
                     <option value="DKI Jakarta">DKI Jakarta</option>
                     <option value="Jawa Barat">Jawa Barat</option>
@@ -322,6 +331,7 @@ export default function CheckoutPage({
                     value={city}
                     onChange={(e) => setCity(e.target.value)}
                   >
+                    <option value="">-- Pilih Kota / Kabupaten --</option>
                     <option value="Palembang">Palembang</option>
                     <option value="Ogan Ilir (Indralaya)">Ogan Ilir (Indralaya)</option>
                     <option value="Prabumulih">Prabumulih</option>
@@ -338,7 +348,8 @@ export default function CheckoutPage({
                     type="text"
                     value={postalCode}
                     onChange={(e) => setPostalCode(e.target.value)}
-                    placeholder="30111"
+                    placeholder="Masukkan kode pos (opsional)"
+                    autoComplete="off"
                   />
                 </div>
 
@@ -348,7 +359,8 @@ export default function CheckoutPage({
                     type="text"
                     value={orderNotes}
                     onChange={(e) => setOrderNotes(e.target.value)}
-                    placeholder="Pesan kado, request warna, dll."
+                    placeholder="Pesan kado, request warna, dll. (opsional)"
+                    autoComplete="off"
                   />
                 </div>
               </div>
