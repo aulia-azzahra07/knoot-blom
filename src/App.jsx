@@ -1090,6 +1090,7 @@ export default function App() {
               }
             }}
             onOrderSuccess={handleOrderSuccess}
+            onRefreshOrders={handleRefreshOrders}
             showToast={showToast}
             currentUser={currentUser}
           />
@@ -1192,6 +1193,7 @@ export default function App() {
               }
             }}
             onSelectProduct={handleSelectProduct}
+            onGoToShop={() => navigateTo('shop')}
           />
 
           <CustomOrderModal

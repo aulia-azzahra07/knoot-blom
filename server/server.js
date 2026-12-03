@@ -74,11 +74,11 @@ app.get("/api/admin/check", verifyAdmin, (req, res) => {
     });
 });
 
-// Sistem pembayaran murni Tunai (Cash on Delivery). Payment Gateway dinonaktifkan.
+// Sistem mendukung Pembayaran Tunai (COD) dan QRIS Midtrans GoTo.
 // Tes backend
 app.get("/", (req, res) => {
     res.json({
-        message: "Knot & Bloom Backend is Running (Cash/Tunai Payment Only)!",
+        message: "Knot & Bloom Backend is Running (COD & QRIS Midtrans GoTo Ready)!",
     });
 });
 
@@ -469,13 +469,46 @@ app.post("/api/create-transaction", async (req, res) => {
     }
 });
 
-// Endpoint non-tunai dinonaktifkan (Sistem telah beralih 100% ke Pembayaran Tunai / Cash on Delivery)
-app.post("/api/midtrans-webhook", (req, res) => {
-    res.json({ message: "Metode pembayaran non-tunai dinonaktifkan. Sistem Knot & Bloom menggunakan pembayaran Tunai (COD)." });
+// Pembayaran QRIS via Midtrans Core API (GoTo) — berbagi handler dengan /api/*.js
+app.post("/api/create-qris-transaction", async (req, res) => {
+    try {
+        const { default: handler } = await import("../api/create-qris-transaction.js");
+        return handler(req, res);
+    } catch (err) {
+        console.error("Create QRIS Route Error:", err);
+        res.status(500).json({ success: false, message: err.message });
+    }
 });
 
-app.get("/api/orders/check-status/:midtransOrderId", (req, res) => {
-    res.json({ success: true, message: "Metode pembayaran Tunai (COD) aktif. Pembayaran dilakukan saat barang tiba." });
+app.get("/api/check-qris-status", async (req, res) => {
+    try {
+        const { default: handler } = await import("../api/check-qris-status.js");
+        return handler(req, res);
+    } catch (err) {
+        console.error("Check QRIS Status Error:", err);
+        res.status(500).json({ success: false, message: err.message });
+    }
+});
+
+app.post("/api/midtrans-webhook", async (req, res) => {
+    try {
+        const { default: handler } = await import("../api/midtrans-webhook.js");
+        return handler(req, res);
+    } catch (err) {
+        console.error("Midtrans Webhook Error:", err);
+        res.status(500).json({ success: false, message: err.message });
+    }
+});
+
+app.get("/api/orders/check-status/:midtransOrderId", async (req, res) => {
+    try {
+        req.query = { ...req.query, orderNumber: req.params.midtransOrderId };
+        const { default: handler } = await import("../api/check-qris-status.js");
+        return handler(req, res);
+    } catch (err) {
+        console.error("Check Order Status Error:", err);
+        res.status(500).json({ success: false, message: err.message });
+    }
 });
 
 // Ambil seluruh daftar pesanan (untuk Admin Portal)

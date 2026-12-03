@@ -1,4 +1,4 @@
-import React, { useState } from 'react';
+import React, { useState, useEffect } from 'react';
 import {
   CreditCard,
   Truck,
@@ -10,39 +10,77 @@ import {
   Sparkles,
   Banknote,
   Info,
-  AlertCircle
+  AlertCircle,
+  QrCode
 } from 'lucide-react';
 import confetti from 'canvas-confetti';
 import { createCashOrderDirectly } from '../services/orderService';
+import { createQrisTransaction } from '../services/paymentService';
 import { fetchProductsByIds } from '../services/productService';
 import { getSafeProductImage, handleProductImageError } from '../utils/productImage';
 import { supabase } from '../lib/supabase';
 import OrderTrackingStepper from '../components/OrderTrackingStepper';
+import QrisPaymentModal from '../components/QrisPaymentModal';
 
 export default function CheckoutPage({
   cartItems,
   products = [],
   onBackToCart,
   onOrderSuccess,
+  onRefreshOrders = null,
   showToast,
   currentUser
 }) {
-  const [fullName, setFullName] = useState('');
-  const [phone, setPhone] = useState('');
-  const [address, setAddress] = useState('');
+  const [fullName, setFullName] = useState(() => currentUser?.name || '');
+  const [phone, setPhone] = useState(() => currentUser?.phone || '');
+  const [address, setAddress] = useState(() => currentUser?.address || '');
   const [province, setProvince] = useState('');
   const [city, setCity] = useState('');
   const [postalCode, setPostalCode] = useState('');
   const [orderNotes, setOrderNotes] = useState('');
 
-  // Shipping selection
-  const [shippingMethod, setShippingMethod] = useState('palembang-flat');
-  const [isProcessing, setIsProcessing] = useState(false);
-  // Metode pembayaran selalu COD — tidak perlu state
+  // Otomatis sinkronkan data akun terdaftar (nama, no. HP, alamat) jika field masih kosong
+  useEffect(() => {
+    let active = true;
 
-  // Success Modal
+    const fillFromAccount = async () => {
+      let accName = currentUser?.name || '';
+      let accPhone = currentUser?.phone || '';
+      let accAddress = currentUser?.address || '';
+
+      if (!accName || !accPhone || !accAddress) {
+        try {
+          const { data: { user } } = await supabase.auth.getUser();
+          if (user?.user_metadata) {
+            accName = accName || user.user_metadata.full_name || '';
+            accPhone = accPhone || user.user_metadata.phone || '';
+            accAddress = accAddress || user.user_metadata.address || '';
+          }
+        } catch (_) {}
+      }
+
+      if (!active) return;
+      if (accName) setFullName((prev) => prev || accName);
+      if (accPhone) setPhone((prev) => prev || accPhone);
+      if (accAddress) setAddress((prev) => prev || accAddress);
+    };
+
+    fillFromAccount();
+    return () => {
+      active = false;
+    };
+  }, [currentUser?.id, currentUser?.name, currentUser?.phone, currentUser?.address]);
+
+  // Shipping & Payment selection
+  const [shippingMethod, setShippingMethod] = useState('palembang-flat');
+  const [paymentMethod, setPaymentMethod] = useState('QRIS'); // 'QRIS' | 'COD'
+  const [isProcessing, setIsProcessing] = useState(false);
+
+  // Success Modal (COD) & QRIS Modal
   const [isSuccessModalOpen, setIsSuccessModalOpen] = useState(false);
   const [completedOrder, setCompletedOrder] = useState(null);
+  const [isQrisModalOpen, setIsQrisModalOpen] = useState(false);
+  const [qrisModalData, setQrisModalData] = useState(null);
 
   // Pastikan setiap item non-custom memakai harga & gambar terbaru dari tabel `products` Supabase
   const resolvedCartItems = cartItems.map((item) => {
@@ -125,6 +163,85 @@ export default function CheckoutPage({
         .filter(Boolean)
         .join(', ');
 
+      // ── CABANG 1: PEMBAYARAN QRIS (MIDTRANS GOTO) ────────────────────────
+      if (paymentMethod === 'QRIS') {
+        const qrisRes = await createQrisTransaction({
+          customerName: fullName.trim(),
+          phone: phone.trim(),
+          address: formattedAddress,
+          subtotal: verifiedSubtotal,
+          shippingCost: verifiedShippingCost,
+          total: verifiedTotal,
+          notes: orderNotes.trim(),
+          userId: authUser.id,
+          cartItems: verifiedCartItems.map((item) => ({
+            id: item.id,
+            name: item.name,
+            price: item.price,
+            quantity: item.quantity,
+            isCustom: Boolean(item.isCustom),
+            selectedColor: item.selectedColor?.name || item.selectedColor || null,
+          })),
+        });
+
+        const qrisOrder = {
+          id: qrisRes.orderNumber,
+          orderId: qrisRes.orderId,
+          dbId: qrisRes.orderId,
+          date: new Date().toLocaleDateString('id-ID', { day: 'numeric', month: 'short', year: 'numeric' }),
+          items: verifiedCartItems.map((item) => ({ ...item })),
+          subtotal: qrisRes.subtotal ?? verifiedSubtotal,
+          shippingCost: qrisRes.shippingCost ?? verifiedShippingCost,
+          total: qrisRes.total ?? verifiedTotal,
+          paymentMethod: 'QRIS',
+          paymentStatus: 'belum_dibayar',
+          orderStatus: 'Dirajut',
+          status: 'Dirajut',
+          payments: [
+            {
+              provider: 'midtrans',
+              transaction_id: qrisRes.transactionId,
+              payment_type: 'qris',
+              transaction_status: 'pending',
+              gross_amount: qrisRes.total ?? verifiedTotal,
+              qr_string: qrisRes.qrString,
+              qr_url: qrisRes.qrUrl,
+              expiry_time: qrisRes.expiryTime,
+            },
+          ],
+          customer: {
+            name: fullName.trim(),
+            phone: phone.trim(),
+            address: formattedAddress,
+            notes: orderNotes.trim()
+          }
+        };
+
+        try {
+          localStorage.setItem('kb_last_order', JSON.stringify({
+            orderNumber: qrisRes.orderNumber,
+            orderId: qrisRes.orderId,
+            paymentMethod: 'QRIS',
+            total: qrisOrder.total,
+            customerName: fullName.trim(),
+          }));
+        } catch (_) {}
+
+        if (onOrderSuccess) onOrderSuccess(qrisOrder);
+        setQrisModalData({
+          orderId: qrisRes.orderId,
+          orderNumber: qrisRes.orderNumber,
+          qrString: qrisRes.qrString,
+          qrUrl: qrisRes.qrUrl,
+          expiryTime: qrisRes.expiryTime,
+          total: qrisOrder.total,
+          isSandbox: Boolean(qrisRes.isSandbox),
+        });
+        setIsQrisModalOpen(true);
+        return;
+      }
+
+      // ── CABANG 2: PEMBAYARAN TUNAI (COD) ─────────────────────────────────
       let result = null;
       let usedBackend = false;
 
@@ -270,6 +387,28 @@ export default function CheckoutPage({
                 <div className="icon-circle">1</div>
                 <h3>Informasi Penerima & Alamat Pengiriman</h3>
               </div>
+
+              {(currentUser?.name || currentUser?.phone || currentUser?.address) && (
+                <div
+                  style={{
+                    display: 'flex',
+                    alignItems: 'center',
+                    gap: '8px',
+                    background: '#FFF5FA',
+                    border: '1px solid #FFD6E8',
+                    borderRadius: '10px',
+                    padding: '10px 12px',
+                    marginBottom: '14px',
+                    fontSize: '0.82rem',
+                    color: '#9D174D'
+                  }}
+                >
+                  <Info size={16} color="#E63985" style={{ flexShrink: 0 }} />
+                  <span>
+                    Data penerima otomatis diambil dari profil akun yang kamu daftarkan. Kamu bisa langsung lanjut pesan atau mengubahnya jika alamat pengiriman berbeda.
+                  </span>
+                </div>
+              )}
 
               <div className="form-fields-grid">
                 <div className="form-field full-width">
@@ -429,30 +568,71 @@ export default function CheckoutPage({
                 <h3>Metode Pembayaran</h3>
               </div>
 
-              <div style={{
-                display: 'flex',
-                alignItems: 'flex-start',
-                gap: '14px',
-                background: '#F0FDF4',
-                border: '2px solid #22C55E',
-                borderRadius: '14px',
-                padding: '18px',
-                margin: '12px 0'
-              }}>
-                <Banknote size={28} color="#15803D" style={{ flexShrink: 0, marginTop: '2px' }} />
-                <div>
-                  <strong style={{ color: '#15803D', fontSize: '15px', display: 'block', marginBottom: '6px' }}>
-                    Bayar di Tempat (COD — Cash on Delivery)
-                  </strong>
-                  <p style={{ color: '#166534', fontSize: '13px', margin: 0, lineHeight: 1.6 }}>
-                    Siapkan uang tunai <strong>pas</strong> saat pengantar Knot & Bloom tiba di depan pintumu. Pembayaran dilakukan langsung saat barang diterima — tidak perlu transfer atau scan QRIS!
-                  </p>
-                </div>
+              <div className="payment-methods-selector">
+                {/* Pilihan 1: QRIS Midtrans GoTo */}
+                <label
+                  className={`payment-method-option ${paymentMethod === 'QRIS' ? 'active' : ''}`}
+                  onClick={() => setPaymentMethod('QRIS')}
+                >
+                  <div className="payment-method-radio-row">
+                    <input
+                      type="radio"
+                      name="paymentMethod"
+                      value="QRIS"
+                      checked={paymentMethod === 'QRIS'}
+                      onChange={() => setPaymentMethod('QRIS')}
+                    />
+                    <div className="payment-method-icon-box qris-icon">
+                      <QrCode size={24} color="#E63985" />
+                    </div>
+                    <div className="payment-method-info">
+                      <div className="payment-method-title-row">
+                        <strong>QRIS Instan (Midtrans GoTo)</strong>
+                        <span className="payment-method-badge recommended">Instan &amp; Otomatis</span>
+                      </div>
+                      <p>
+                        Scan kode QR dengan GoPay, OVO, DANA, ShopeePay, LinkAja, atau Mobile Banking (BCA, BRI, Mandiri, BNI).
+                      </p>
+                    </div>
+                  </div>
+                </label>
+
+                {/* Pilihan 2: COD */}
+                <label
+                  className={`payment-method-option ${paymentMethod === 'COD' ? 'active cod-active' : ''}`}
+                  onClick={() => setPaymentMethod('COD')}
+                >
+                  <div className="payment-method-radio-row">
+                    <input
+                      type="radio"
+                      name="paymentMethod"
+                      value="COD"
+                      checked={paymentMethod === 'COD'}
+                      onChange={() => setPaymentMethod('COD')}
+                    />
+                    <div className="payment-method-icon-box cod-icon">
+                      <Banknote size={24} color="#15803D" />
+                    </div>
+                    <div className="payment-method-info">
+                      <div className="payment-method-title-row">
+                        <strong>Bayar di Tempat (COD — Cash on Delivery)</strong>
+                        <span className="payment-method-badge cod">Tunai</span>
+                      </div>
+                      <p>
+                        Siapkan uang tunai pas saat pengantar Knot &amp; Bloom tiba di depan pintumu (tanpa scan QR).
+                      </p>
+                    </div>
+                  </div>
+                </label>
               </div>
 
               <div className="security-guarantee-note">
                 <ShieldCheck size={18} color="#059669" />
-                <span>Transaksi dijamin aman 100%. Dilindungi Garansi 14 Hari Knot & Bloom.</span>
+                <span>
+                  {paymentMethod === 'QRIS'
+                    ? 'Pembayaran QRIS diproses aman oleh Midtrans (GoTo Financial). Status lunas terverifikasi otomatis.'
+                    : 'Transaksi COD dijamin aman 100%. Dilindungi Garansi 14 Hari Knot & Bloom.'}
+                </span>
               </div>
             </div>
           </form>
@@ -519,8 +699,10 @@ export default function CheckoutPage({
             >
               <span>
                 {isProcessing
-                  ? "Memproses Pesanan..."
-                  : "Buat Pesanan (COD — Bayar Saat Pesanan Diantar)"}
+                  ? 'Memproses Pesanan...'
+                  : paymentMethod === 'QRIS'
+                  ? 'Buat Pesanan & Tampilkan QRIS'
+                  : 'Buat Pesanan (COD — Bayar Saat Pesanan Diantar)'}
               </span>
               <CheckCircle2 size={20} />
             </button>
@@ -668,6 +850,25 @@ export default function CheckoutPage({
           </div>
         </div>
       )}
+
+      {/* QRIS Payment Modal (Midtrans GoTo) */}
+      <QrisPaymentModal
+        isOpen={isQrisModalOpen}
+        qrisData={qrisModalData}
+        showToast={showToast}
+        onPaymentPaid={() => {
+          if (onRefreshOrders) onRefreshOrders();
+        }}
+        onDoneNavigate={() => {
+          setIsQrisModalOpen(false);
+          if (onRefreshOrders) onRefreshOrders();
+          onBackToCart('account-replace');
+        }}
+        onClose={() => {
+          setIsQrisModalOpen(false);
+          onBackToCart('account-replace');
+        }}
+      />
     </div>
   );
 }

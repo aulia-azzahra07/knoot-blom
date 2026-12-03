@@ -68,6 +68,8 @@ export default function OrderTrackingStepper({
   pengantar = '',
   alasanBatal = '',
   total = 0,
+  paymentMethod = 'COD',
+  paymentStatus = 'belum_dibayar',
   onChatOrder = null,
   onScrollToReview = null,
   compact = false
@@ -79,6 +81,8 @@ export default function OrderTrackingStepper({
 
   const isCancelled = (status || '').toLowerCase().includes('batal');
   const isCompletedOrder = effectiveActiveIndex === 3 && !isCancelled;
+  const isQrisOrder = String(paymentMethod || '').toUpperCase() === 'QRIS';
+  const isQrisPaid = isQrisOrder && String(paymentStatus || '').toLowerCase() === 'dibayar';
 
   const steps = [
     {
@@ -90,7 +94,11 @@ export default function OrderTrackingStepper({
       description:
         'Tim Knot & Bloom sedang merajut pesananmu secara handmade dengan benang katun pilihan dan penuh ketelitian.',
       checklist: [
-        'Pesanan COD terdaftar dan masuk antrean studio Knot & Bloom',
+        isQrisOrder
+          ? isQrisPaid
+            ? 'Pembayaran QRIS lunas & pesanan masuk antrean studio Knot & Bloom'
+            : 'Pesanan QRIS terdaftar (menunggu pembayaran QRIS terverifikasi)'
+          : 'Pesanan COD terdaftar dan masuk antrean studio Knot & Bloom',
         'Benang milk cotton & aksesoris pilihan disiapkan perajin',
         'Proses merajut manual helai demi helai oleh tim perajin',
         'Pemeriksaan kerapian jahitan (QC) sebelum tahap packing'
@@ -124,9 +132,13 @@ export default function OrderTrackingStepper({
       description: `Pesananmu sedang diantar langsung oleh tim Knot & Bloom ke alamat tujuan.${
         estimasiAntar ? ` Estimasi waktu antar: ${estimasiAntar}.` : ''
       }${pengantar ? ` Pengantar: ${pengantar}.` : ''}${
-        Number(total) > 0
-          ? ` Mohon siapkan uang tunai pas sebesar ${formatRupiah(total)} untuk pembayaran COD saat barang diterima.`
-          : ' Mohon siapkan uang tunai pas saat pesanan tiba.'
+        isQrisOrder
+          ? isQrisPaid
+            ? ' Pembayaran QRIS sudah lunas.'
+            : ' Pastikan pembayaran QRIS sudah diselesaikan.'
+          : Number(total) > 0
+            ? ` Mohon siapkan uang tunai pas sebesar ${formatRupiah(total)} untuk pembayaran COD saat barang diterima.`
+            : ' Mohon siapkan uang tunai pas saat pesanan tiba.'
       }`,
       checklist: [
         'Pesanan dibawa langsung oleh tim pengantar Knot & Bloom',
@@ -136,12 +148,17 @@ export default function OrderTrackingStepper({
         pengantar
           ? `Diantar oleh: ${pengantar}`
           : 'Tim akan menghubungi nomor HP-mu sebelum tiba',
-        Number(total) > 0
-          ? `Siapkan uang tunai pas ${formatRupiah(total)} (COD)`
-          : 'Siapkan pembayaran tunai pas (COD)'
+        isQrisOrder
+          ? isQrisPaid
+            ? 'Pembayaran QRIS sudah lunas (tidak perlu bayar tunai)'
+            : 'Menunggu pelunasan pembayaran via QRIS'
+          : Number(total) > 0
+            ? `Siapkan uang tunai pas ${formatRupiah(total)} (COD)`
+            : 'Siapkan pembayaran tunai pas (COD)'
       ],
-      artisanNote:
-        'Mohon pastikan nomor HP-mu aktif dan siapkan uang tunai pas saat pengantar tiba ya ♡'
+      artisanNote: isQrisOrder
+        ? 'Mohon pastikan nomor HP-mu aktif agar pengantar mudah menghubungimu saat tiba ya ♡'
+        : 'Mohon pastikan nomor HP-mu aktif dan siapkan uang tunai pas saat pengantar tiba ya ♡'
     },
     {
       key: 'selesai',
@@ -149,11 +166,14 @@ export default function OrderTrackingStepper({
       shortTitle: 'Selesai',
       icon: CheckCircle2,
       duration: 'Selesai',
-      description:
-        'Terima kasih telah berbelanja di Knot & Bloom! Pesananmu telah diterima dengan baik dan pembayaran tunai (COD) telah selesai dibayar.',
+      description: isQrisOrder
+        ? 'Terima kasih telah berbelanja di Knot & Bloom! Pesananmu telah diterima dengan baik dan pembayaran QRIS telah selesai diverifikasi.'
+        : 'Terima kasih telah berbelanja di Knot & Bloom! Pesananmu telah diterima dengan baik dan pembayaran tunai (COD) telah selesai dibayar.',
       checklist: [
         'Pesanan diterima langsung oleh pembeli',
-        'Pembayaran tunai (COD) telah dibayar lunas',
+        isQrisOrder
+          ? 'Pembayaran via QRIS Midtrans telah lunas'
+          : 'Pembayaran tunai (COD) telah dibayar lunas',
         'Garansi kerapian rajutan 14 hari Knot & Bloom aktif',
         'Kamu bisa membagikan pengalamanmu lewat ulasan produk'
       ],
@@ -332,13 +352,25 @@ export default function OrderTrackingStepper({
                   <span>Pengantar: <strong>{pengantar}</strong></span>
                 </div>
               )}
-              <div style={{ display: 'flex', alignItems: 'center', gap: '8px', fontSize: '0.88rem', color: '#166534', background: '#F0FDF4', border: '1px solid #BBF7D0', borderRadius: '10px', padding: '8px 12px', marginTop: '4px' }}>
-                <Banknote size={16} color="#15803D" style={{ flexShrink: 0 }} />
-                <span>
-                  Mohon siapkan uang tunai pas sebesar{' '}
-                  <strong>{Number(total) > 0 ? formatRupiah(total) : 'total pesanan'}</strong> saat pesanan tiba (COD).
-                </span>
-              </div>
+              {!isQrisOrder && (
+                <div style={{ display: 'flex', alignItems: 'center', gap: '8px', fontSize: '0.88rem', color: '#166534', background: '#F0FDF4', border: '1px solid #BBF7D0', borderRadius: '10px', padding: '8px 12px', marginTop: '4px' }}>
+                  <Banknote size={16} color="#15803D" style={{ flexShrink: 0 }} />
+                  <span>
+                    Mohon siapkan uang tunai pas sebesar{' '}
+                    <strong>{Number(total) > 0 ? formatRupiah(total) : 'total pesanan'}</strong> saat pesanan tiba (COD).
+                  </span>
+                </div>
+              )}
+              {isQrisOrder && (
+                <div style={{ display: 'flex', alignItems: 'center', gap: '8px', fontSize: '0.88rem', color: isQrisPaid ? '#166534' : '#9D174D', background: isQrisPaid ? '#F0FDF4' : '#FFF1F8', border: `1px solid ${isQrisPaid ? '#BBF7D0' : '#FFD1E6'}`, borderRadius: '10px', padding: '8px 12px', marginTop: '4px' }}>
+                  <CheckCircle2 size={16} color={isQrisPaid ? '#15803D' : '#E63985'} style={{ flexShrink: 0 }} />
+                  <span>
+                    {isQrisPaid
+                      ? 'Pembayaran QRIS sudah lunas — tidak perlu bayar tunai saat pengantar tiba.'
+                      : 'Pembayaran QRIS belum selesai — segera selesaikan pembayaran QRIS pesananmu.'}
+                  </span>
+                </div>
+              )}
             </div>
           )}
 
@@ -409,7 +441,9 @@ export default function OrderTrackingStepper({
                 <div className="completed-text">
                   <h5>Terima Kasih Telah Berbelanja di Knot & Bloom! ♡</h5>
                   <p>
-                    Pesanan telah diterima dan pembayaran tunai (COD) telah selesai. Yuk bagikan pengalamanmu lewat ulasan produk!
+                    {isQrisOrder
+                      ? 'Pesanan telah diterima dan pembayaran QRIS telah selesai. Yuk bagikan pengalamanmu lewat ulasan produk!'
+                      : 'Pesanan telah diterima dan pembayaran tunai (COD) telah selesai. Yuk bagikan pengalamanmu lewat ulasan produk!'}
                   </p>
                 </div>
                 {onScrollToReview && (

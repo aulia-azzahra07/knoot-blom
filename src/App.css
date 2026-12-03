@@ -10520,3 +10520,343 @@
     gap: 2px;
   }
 }
+
+/* ==========================================================================
+   QRIS MIDTRANS (GOTO) CHECKOUT SELECTOR & QR CODE MODAL
+   ========================================================================== */
+.payment-methods-selector {
+  display: flex;
+  flex-direction: column;
+  gap: 12px;
+  margin: 12px 0;
+}
+
+.payment-method-option {
+  display: block;
+  border: 2px solid #F3E8EF;
+  background: #FFFFFF;
+  border-radius: 14px;
+  padding: 16px;
+  cursor: pointer;
+  transition: border-color 0.2s ease, background-color 0.2s ease, box-shadow 0.2s ease;
+}
+
+.payment-method-option:hover {
+  border-color: #FFB6D9;
+}
+
+.payment-method-option.active {
+  border-color: #FF86C1;
+  background: #FFF6FA;
+  box-shadow: 0 6px 18px rgba(255, 134, 193, 0.14);
+}
+
+.payment-method-option.active.cod-active {
+  border-color: #22C55E;
+  background: #F0FDF4;
+  box-shadow: 0 6px 18px rgba(34, 197, 94, 0.12);
+}
+
+.payment-method-radio-row {
+  display: flex;
+  align-items: flex-start;
+  gap: 12px;
+}
+
+.payment-method-radio-row input[type='radio'] {
+  margin-top: 6px;
+  accent-color: #E63985;
+  width: 18px;
+  height: 18px;
+  flex-shrink: 0;
+}
+
+.payment-method-option.active.cod-active input[type='radio'] {
+  accent-color: #15803D;
+}
+
+.payment-method-icon-box {
+  width: 44px;
+  height: 44px;
+  border-radius: 12px;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  flex-shrink: 0;
+}
+
+.payment-method-icon-box.qris-icon {
+  background: #FFE8F3;
+}
+
+.payment-method-icon-box.cod-icon {
+  background: #DCFCE7;
+}
+
+.payment-method-info {
+  flex: 1;
+  min-width: 0;
+}
+
+.payment-method-title-row {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 8px;
+  flex-wrap: wrap;
+  margin-bottom: 4px;
+}
+
+.payment-method-title-row strong {
+  font-size: 0.96rem;
+  color: var(--color-text);
+}
+
+.payment-method-badge {
+  font-size: 0.72rem;
+  font-weight: 700;
+  padding: 3px 9px;
+  border-radius: 999px;
+}
+
+.payment-method-badge.recommended {
+  background: #FFE4F0;
+  color: #BE185D;
+}
+
+.payment-method-badge.cod {
+  background: #DCFCE7;
+  color: #15803D;
+}
+
+.payment-method-info p {
+  margin: 0;
+  font-size: 0.84rem;
+  color: var(--color-text-muted);
+  line-height: 1.5;
+}
+
+/* QRIS Modal */
+.qris-modal-card {
+  max-width: 440px;
+  width: 100%;
+  text-align: center;
+  padding: 26px 22px 22px;
+  max-height: 92vh;
+  overflow-y: auto;
+}
+
+.qris-modal-close-btn {
+  position: absolute;
+  top: 12px;
+  right: 12px;
+  min-width: 44px;
+  min-height: 44px;
+  width: 44px;
+  height: 44px;
+  border-radius: 50%;
+  background: #FAF4EE;
+  color: #484F4F;
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  font-size: 18px;
+  font-weight: 700;
+}
+
+.qris-modal-top-badges {
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  gap: 8px;
+  flex-wrap: wrap;
+  padding-right: 36px;
+}
+
+.qris-brand-pill {
+  display: inline-flex;
+  align-items: center;
+  gap: 6px;
+  background: #FFF0F6;
+  color: #BE185D;
+  border: 1px solid #FFD1E6;
+  padding: 5px 12px;
+  border-radius: 999px;
+  font-size: 0.78rem;
+  font-weight: 700;
+}
+
+.qris-sandbox-pill {
+  display: inline-flex;
+  align-items: center;
+  background: #FEF3C7;
+  color: #92400E;
+  border: 1px solid #FDE68A;
+  padding: 4px 10px;
+  border-radius: 999px;
+  font-size: 0.72rem;
+  font-weight: 700;
+}
+
+.qris-countdown-bar {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  gap: 6px;
+  background: #FFF5FA;
+  color: #BE185D;
+  border: 1px solid #FFD6E8;
+  border-radius: 999px;
+  padding: 6px 14px;
+  font-size: 0.82rem;
+  font-weight: 600;
+  margin-bottom: 14px;
+}
+
+.qris-countdown-bar.expired {
+  background: #FEF2F2;
+  color: #B91C1C;
+  border-color: #FECACA;
+}
+
+.qris-code-frame {
+  background: #FFFFFF;
+  border: 2px dashed #FFB6D9;
+  border-radius: 18px;
+  padding: 16px;
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  gap: 10px;
+  margin-bottom: 16px;
+}
+
+.qris-code-img {
+  width: 228px;
+  max-width: 100%;
+  height: auto;
+  border-radius: 10px;
+  display: block;
+}
+
+.qris-code-fallback {
+  width: 200px;
+  height: 200px;
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  justify-content: center;
+  gap: 8px;
+  color: var(--color-text-muted);
+  font-size: 0.86rem;
+}
+
+.qris-supported-wallets {
+  font-size: 0.75rem;
+  color: var(--color-text-muted);
+  line-height: 1.4;
+}
+
+.qris-action-buttons-row {
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  gap: 10px;
+  flex-wrap: wrap;
+}
+
+.qris-check-btn,
+.qris-download-btn {
+  min-height: 44px;
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  gap: 7px;
+  padding: 10px 16px;
+  border-radius: 999px;
+  font-size: 0.88rem;
+  font-weight: 600;
+}
+
+.qris-check-btn {
+  flex: 1;
+}
+
+.qris-download-btn {
+  border: 1.5px solid #FF86C1;
+  color: #E63985;
+  background: #FFFFFF;
+  text-decoration: none;
+}
+
+.qris-sandbox-guide {
+  margin-top: 14px;
+  background: #FFFBEB;
+  border: 1px solid #FDE68A;
+  border-radius: 12px;
+  padding: 10px 12px;
+  text-align: left;
+  font-size: 0.78rem;
+  color: #78350F;
+  line-height: 1.45;
+  display: flex;
+  align-items: flex-start;
+  gap: 8px;
+}
+
+.qris-copy-sim-btn {
+  display: inline-flex;
+  align-items: center;
+  gap: 5px;
+  background: #FEF3C7;
+  color: #92400E;
+  border: 1px solid #F59E0B;
+  border-radius: 8px;
+  padding: 4px 10px;
+  font-size: 0.74rem;
+  font-weight: 700;
+  cursor: pointer;
+}
+
+.qris-later-link {
+  margin-top: 14px;
+  background: transparent;
+  color: var(--color-text-muted);
+  font-size: 0.84rem;
+  font-weight: 600;
+  min-height: 44px;
+  padding: 8px 14px;
+  text-decoration: underline;
+}
+
+.qris-paid-summary-box {
+  background: #F0FDF4;
+  border: 1px solid #BBF7D0;
+  border-radius: 14px;
+  padding: 14px 16px;
+  display: flex;
+  flex-direction: column;
+  gap: 8px;
+  margin-top: 14px;
+}
+
+.qris-paid-summary-box > div {
+  display: flex;
+  justify-content: space-between;
+  align-items: center;
+  font-size: 0.88rem;
+  color: var(--color-text);
+}
+
+@keyframes spinIcon {
+  from {
+    transform: rotate(0deg);
+  }
+  to {
+    transform: rotate(360deg);
+  }
+}
+
+.spin-icon {
+  animation: spinIcon 1s linear infinite;
+}

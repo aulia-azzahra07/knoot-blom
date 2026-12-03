@@ -87,8 +87,12 @@ export const mapSupabaseOrderToUi = (o, productImagesMap = {}) => {
   const paymentStatus = (o.payment_status || '').toLowerCase();
   const statusBayar =
     o.status_bayar ||
-    (statusLabel === 'Selesai' || paymentStatus === 'dibayar' || paymentStatus === 'paid'
+    (statusLabel === 'Selesai' || paymentStatus === 'dibayar' || paymentStatus === 'paid' || paymentStatus === 'settlement'
       ? 'dibayar'
+      : paymentStatus === 'kadaluarsa' || paymentStatus === 'expire'
+      ? 'kadaluarsa'
+      : paymentStatus === 'gagal' || paymentStatus === 'deny' || paymentStatus === 'cancel'
+      ? 'gagal'
       : 'belum_dibayar');
 
   const createdDate = o.created_at ? new Date(o.created_at) : new Date();
@@ -146,6 +150,7 @@ export const mapSupabaseOrderToUi = (o, productImagesMap = {}) => {
     paymentMethod: o.payment_method || 'COD',
     paymentStatus: statusLabel === 'Selesai' ? 'dibayar' : (o.payment_status || 'belum_dibayar'),
     status_bayar: statusBayar,
+    payments: Array.isArray(o.payments) ? o.payments : [],
     estimasi_antar: o.estimasi_antar || '',
     pengantar: o.pengantar || '',
     customer: {

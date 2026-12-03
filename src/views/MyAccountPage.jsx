@@ -26,11 +26,15 @@ import {
   FileText,
   Star,
   XCircle,
-  RotateCcw
+  RotateCcw,
+  QrCode,
+  RefreshCw
 } from 'lucide-react';
 import ProductCard from '../components/ProductCard';
 import OrderTrackingStepper from '../components/OrderTrackingStepper';
 import CustomerAdminChat from '../components/CustomerAdminChat';
+import QrisPaymentModal from '../components/QrisPaymentModal';
+import { checkQrisPaymentStatus } from '../services/paymentService';
 import { getSafeProductImage, handleProductImageError } from '../utils/productImage';
 import {
   getOrCreateCustomerConversation,
@@ -86,6 +90,49 @@ export default function MyAccountPage({
   const [orderReviews, setOrderReviews] = useState({});
   const [reviewDrafts, setReviewDrafts] = useState({});
   const [submittingReviewKey, setSubmittingReviewKey] = useState(null);
+
+  // State modal QRIS & cek status pembayaran QRIS
+  const [isQrisModalOpen, setIsQrisModalOpen] = useState(false);
+  const [qrisModalData, setQrisModalData] = useState(null);
+  const [checkingQrisOrderId, setCheckingQrisOrderId] = useState(null);
+
+  const handleOpenOrCheckQris = async (order) => {
+    if (!order) return;
+    const payRec =
+      (Array.isArray(order.payments) && order.payments[0]) ||
+      (Array.isArray(order.raw?.payments) && order.raw.payments[0]) ||
+      null;
+
+    if (payRec?.qr_string || payRec?.qr_url) {
+      setQrisModalData({
+        orderId: order.dbId || order.id,
+        orderNumber: order.id,
+        qrString: payRec.qr_string || null,
+        qrUrl: payRec.qr_url || null,
+        expiryTime: payRec.expiry_time || null,
+        total: order.total,
+        isSandbox: String(payRec.qr_url || '').includes('sandbox')
+      });
+      setIsQrisModalOpen(true);
+      return;
+    }
+
+    setCheckingQrisOrderId(order.id);
+    try {
+      const res = await checkQrisPaymentStatus(order.id);
+      if (res.paid || res.paymentStatus === 'dibayar') {
+        if (showToast) showToast('🎉 Pembayaran QRIS pesanan ini sudah lunas!');
+        if (onRetryOrders) await onRetryOrders();
+      } else {
+        if (showToast) showToast(`Status pembayaran QRIS #${order.id}: ${res.transactionStatus || 'pending'}.`);
+        if (onRetryOrders) await onRetryOrders();
+      }
+    } catch (err) {
+      if (showToast) showToast(`❌ ${err.message || 'Gagal memeriksa status QRIS.'}`);
+    } finally {
+      setCheckingQrisOrderId(null);
+    }
+  };
 
   useEffect(() => {
     let isMounted = true;
@@ -757,6 +804,8 @@ export default function MyAccountPage({
                           pengantar={selectedTrackingOrder.pengantar}
                           alasanBatal={selectedTrackingOrder.alasan_batal}
                           total={selectedTrackingOrder.total}
+                          paymentMethod={selectedTrackingOrder.paymentMethod}
+                          paymentStatus={selectedTrackingOrder.paymentStatus}
                           onChatOrder={() => {
                             if (!currentUser) {
                               const nav = onNavigate || _onNavigate;
@@ -1225,6 +1274,29 @@ export default function MyAccountPage({
                                 {!isOrderCancelled && (
                                   <span className="order-payment-chip">
                                     Metode: <strong>{order.paymentMethod}</strong>
+                                    {String(order.paymentMethod || '').toUpperCase() === 'QRIS' && (
+                                      <span
+                                        style={{
+                                          marginLeft: '6px',
+                                          fontWeight: 700,
+                                          color:
+                                            order.paymentStatus === 'dibayar'
+                                              ? '#059669'
+                                              : order.paymentStatus === 'kadaluarsa' || order.paymentStatus === 'gagal'
+                                              ? '#DC2626'
+                                              : '#D97706'
+                                        }}
+                                      >
+                                        •{' '}
+                                        {order.paymentStatus === 'dibayar'
+                                          ? 'Lunas'
+                                          : order.paymentStatus === 'kadaluarsa'
+                                          ? 'Kedaluwarsa'
+                                          : order.paymentStatus === 'gagal'
+                                          ? 'Gagal'
+                                          : 'Menunggu Bayar'}
+                                      </span>
+                                    )}
                                   </span>
                                 )}
                               </div>
@@ -1277,6 +1349,29 @@ export default function MyAccountPage({
                               </div>
 
                               <div className="order-card-actions">
+                                {/* Tombol Bayar / Cek QRIS untuk pesanan QRIS yang belum dibayar */}
+                                {!isOrderCancelled &&
+                                  String(order.paymentMethod || '').toUpperCase() === 'QRIS' &&
+                                  order.paymentStatus !== 'dibayar' && (
+                                    <button
+                                      type="button"
+                                      className="btn-primary btn-sm"
+                                      onClick={() => handleOpenOrCheckQris(order)}
+                                      disabled={checkingQrisOrderId === order.id}
+                                      style={{ display: 'inline-flex', alignItems: 'center', gap: '6px' }}
+                                      title="Buka QR Code QRIS atau periksa status pembayaran"
+                                    >
+                                      {checkingQrisOrderId === order.id ? (
+                                        <RefreshCw size={14} className="spin-icon" />
+                                      ) : (
+                                        <QrCode size={14} />
+                                      )}
+                                      <span>
+                                        {checkingQrisOrderId === order.id ? 'Mengecek...' : 'Bayar / Cek QRIS'}
+                                      </span>
+                                    </button>
+                                  )}
+
                                 {/* Pesanan Dibatalkan: TIDAK ada tombol Lacak Pesanan */}
                                 {!isOrderCancelled && (
                                   <button
@@ -1540,6 +1635,22 @@ export default function MyAccountPage({
           )}
         </main>
       </div>
+      {/* Modal QRIS untuk pesanan QRIS yang dibuka ulang */}
+      <QrisPaymentModal
+        isOpen={isQrisModalOpen}
+        qrisData={qrisModalData}
+        showToast={showToast}
+        onPaymentPaid={() => {
+          if (onRetryOrders) onRetryOrders();
+        }}
+        onDoneNavigate={() => {
+          setIsQrisModalOpen(false);
+          if (onRetryOrders) onRetryOrders();
+        }}
+        onClose={() => {
+          setIsQrisModalOpen(false);
+        }}
+      />
     </div>
   );
 }

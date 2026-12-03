@@ -97,7 +97,7 @@ export const getPageBackBarTitle = (view, { orderParam = null } = {}) => {
     case 'product-detail':
       return 'Detail Produk';
     case 'checkout':
-      return 'Checkout COD';
+      return 'Checkout & Pembayaran';
     case 'account':
       return orderParam ? `Detail Pesanan #${orderParam}` : 'Pesanan Saya';
     case 'account-wishlist':

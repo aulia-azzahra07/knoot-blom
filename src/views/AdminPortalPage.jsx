@@ -33,10 +33,12 @@ import {
   Banknote,
   Upload,
   ChevronLeft,
-  ChevronRight
+  ChevronRight,
+  QrCode
 } from 'lucide-react';
 import { CATEGORIES } from '../data/products';
 import AdminCustomerChat from '../components/AdminCustomerChat';
+import { checkQrisPaymentStatus } from '../services/paymentService';
 import {
   getAdminTotalUnreadCount,
   subscribeToAllMessages,
@@ -158,6 +160,26 @@ export default function AdminPortalPage({
   const [isCancelModalOpen, setIsCancelModalOpen] = useState(false);
   const [orderToCancel, setOrderToCancel] = useState(null);
   const [inputAlasanBatal, setInputAlasanBatal] = useState('');
+  const [checkingQrisOrderId, setCheckingQrisOrderId] = useState(null);
+
+  const handleAdminCheckQris = async (order) => {
+    if (!order?.id || checkingQrisOrderId) return;
+    setCheckingQrisOrderId(order.id);
+    try {
+      const res = await checkQrisPaymentStatus(order.id);
+      if (res.paid || res.paymentStatus === 'dibayar') {
+        if (showToast) showToast(`✓ Pembayaran QRIS pesanan #${order.id} telah lunas!`);
+        if (onRefreshOrders) await onRefreshOrders();
+      } else {
+        if (showToast) showToast(`Status QRIS #${order.id}: ${res.transactionStatus || 'pending'}.`);
+        if (onRefreshOrders) await onRefreshOrders();
+      }
+    } catch (err) {
+      if (showToast) showToast(`❌ ${err.message || 'Gagal cek status QRIS.'}`);
+    } finally {
+      setCheckingQrisOrderId(null);
+    }
+  };
 
   // Products State
   const [productSearchQuery, setProductSearchQuery] = useState('');
@@ -630,7 +652,7 @@ export default function AdminPortalPage({
                           <Calendar size={14} /> {order.date}
                         </span>
                         <span className="order-payment-tag">
-                          {order.paymentMethod || 'BANK TRANSFER'}
+                          {order.paymentMethod || 'COD'}
                         </span>
                       </div>
 
@@ -791,12 +813,51 @@ export default function AdminPortalPage({
 
                     {/* Order Action Footer */}
                     <div className="order-card-footer">
-                      {/* COD Collection Amount */}
+                      {/* Status Pembayaran (QRIS vs COD) */}
                       {order.status !== 'Selesai' && order.status !== 'Dibatalkan' && (
-                        <div className="cod-collect-notice">
-                          <Banknote size={15} />
-                          <strong>Tagihan COD: {formatRupiah(order.total)}</strong>
-                        </div>
+                        String(order.paymentMethod || '').toUpperCase() === 'QRIS' ? (
+                          <div style={{ display: 'flex', alignItems: 'center', gap: '8px', flexWrap: 'wrap' }}>
+                            <div
+                              className="cod-collect-notice"
+                              style={
+                                order.paymentStatus === 'dibayar'
+                                  ? { background: '#ECFDF5', color: '#065F46', borderColor: '#A7F3D0' }
+                                  : order.paymentStatus === 'kadaluarsa' || order.paymentStatus === 'gagal'
+                                  ? { background: '#FEF2F2', color: '#991B1B', borderColor: '#FECACA' }
+                                  : { background: '#FFFBEB', color: '#92400E', borderColor: '#FDE68A' }
+                              }
+                            >
+                              <QrCode size={15} />
+                              <strong>
+                                {order.paymentStatus === 'dibayar'
+                                  ? `✓ Lunas QRIS: ${formatRupiah(order.total)}`
+                                  : order.paymentStatus === 'kadaluarsa'
+                                  ? `QRIS Kedaluwarsa (${formatRupiah(order.total)})`
+                                  : order.paymentStatus === 'gagal'
+                                  ? `QRIS Gagal (${formatRupiah(order.total)})`
+                                  : `⏳ Menunggu QRIS: ${formatRupiah(order.total)}`}
+                              </strong>
+                            </div>
+                            {order.paymentStatus !== 'dibayar' && (
+                              <button
+                                type="button"
+                                className="btn-sm btn-outline-pink"
+                                disabled={checkingQrisOrderId === order.id}
+                                onClick={() => handleAdminCheckQris(order)}
+                                style={{ display: 'inline-flex', alignItems: 'center', gap: '4px' }}
+                                title="Periksa status pembayaran QRIS ke Midtrans"
+                              >
+                                <RefreshCw size={13} className={checkingQrisOrderId === order.id ? 'spin-icon' : ''} />
+                                <span>{checkingQrisOrderId === order.id ? 'Cek...' : 'Cek QRIS'}</span>
+                              </button>
+                            )}
+                          </div>
+                        ) : (
+                          <div className="cod-collect-notice">
+                            <Banknote size={15} />
+                            <strong>Tagihan COD: {formatRupiah(order.total)}</strong>
+                          </div>
+                        )
                       )}
 
                       <div className="status-update-buttons">
@@ -876,7 +937,11 @@ export default function AdminPortalPage({
 
                         {/* Final state badges (tidak dapat diubah lagi) */}
                         {order.status === 'Selesai' && (
-                          <span className="status-pill badge-completed">✓ Selesai — COD Dibayar</span>
+                          <span className="status-pill badge-completed">
+                            {String(order.paymentMethod || '').toUpperCase() === 'QRIS'
+                              ? '✓ Selesai — QRIS Lunas'
+                              : '✓ Selesai — COD Dibayar'}
+                          </span>
                         )}
                         {order.status === 'Dibatalkan' && (
                           <div>
@@ -1411,7 +1476,14 @@ export default function AdminPortalPage({
                   <div className="slip-totals-row">
                     <div className="slip-payment-method">
                       <span>Metode Pembayaran:</span>
-                      <strong>{selectedOrderForInvoice.paymentMethod}</strong>
+                      <strong>
+                        {selectedOrderForInvoice.paymentMethod}
+                        {String(selectedOrderForInvoice.paymentMethod || '').toUpperCase() === 'QRIS'
+                          ? selectedOrderForInvoice.paymentStatus === 'dibayar'
+                            ? ' (Lunas)'
+                            : ' (Belum Dibayar)'
+                          : ''}
+                      </strong>
                       <p>Pengantaran: {selectedOrderForInvoice.shippingMethod || 'Pengantaran Langsung Toko'}</p>
                       {selectedOrderForInvoice.estimasi_antar && (
                         <p>Estimasi Antar: <strong>{selectedOrderForInvoice.estimasi_antar}</strong></p>
@@ -1423,7 +1495,7 @@ export default function AdminPortalPage({
                     <div className="slip-calc-lines">
                       <div className="slip-calc-line">
                         <span>Ongkos Kirim:</span>
-                        <span>{formatRupiah(selectedOrderForInvoice.shippingCost || 15000)}</span>
+                        <span>{formatRupiah(selectedOrderForInvoice.shippingCost ?? 0)}</span>
                       </div>
                       <div className="slip-calc-line total-grand">
                         <span>Total Bayar:</span>
