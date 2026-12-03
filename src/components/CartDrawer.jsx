@@ -57,9 +57,8 @@ export default function CartDrawer({
               <h3>Keranjang Belanjamu Masih Kosong</h3>
               <p>Yuk, temukan aksesoris rajut handmade cantik kesukaanmu!</p>
               <button
-                className="btn-primary"
-                onClick={onClose}
-                style={{ marginTop: '16px' }}
+                className="btn-primary btn-hero"
+                onClick={() => onNavigate('shop')}
               >
                 Mulai Belanja Sekarang
               </button>
