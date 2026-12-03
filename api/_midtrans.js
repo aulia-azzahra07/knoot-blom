@@ -29,8 +29,11 @@ export function getSupabaseAdmin() {
   ).trim();
 
   if (!url || !serviceKey) {
+    const missing = [];
+    if (!url) missing.push('SUPABASE_URL');
+    if (!serviceKey) missing.push('SUPABASE_SECRET_KEY');
     throw new Error(
-      'Konfigurasi Supabase backend belum lengkap (SUPABASE_URL & SUPABASE_SECRET_KEY wajib diisi).'
+      `Konfigurasi Supabase backend belum lengkap (${missing.join(' & ')} wajib diisi di Environment Variables Vercel / server/.env).`
     );
   }
 
