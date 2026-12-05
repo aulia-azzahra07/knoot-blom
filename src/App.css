@@ -553,18 +553,17 @@
 .promo-banners-grid {
   display: grid;
   grid-template-columns: 1fr;
-  max-width: 780px;
-  margin: 0 auto;
+  width: 100%;
   gap: 24px;
 }
 
 .promo-banner-box {
   border-radius: var(--radius-xl);
-  padding: 26px 32px;
+  padding: 26px 36px;
   display: grid;
   grid-template-columns: 1fr 190px;
   align-items: center;
-  gap: 24px;
+  gap: 28px;
   box-shadow: var(--shadow-sm);
   border: 1px solid transparent;
   transition: var(--transition);

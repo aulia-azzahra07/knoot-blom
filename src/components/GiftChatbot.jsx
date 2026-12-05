@@ -11,6 +11,7 @@ import {
   Bot
 } from 'lucide-react';
 import { getSafeProductImage, handleProductImageError } from '../utils/productImage';
+import { fetchApiJson } from '../services/paymentService';
 
 export default function GiftChatbot({
   products = [],
@@ -59,7 +60,7 @@ export default function GiftChatbot({
   // Quick suggestion chips
   const suggestionChips = [
     { label: '🎂 Kado Ultah Sahabat', query: 'rekomendasi kado ulang tahun buat sahabat cewek' },
-    { label: '💰 Budget Rp 15 Ribu', query: 'ada kado apa aja yang harganya 15 ribu?' },
+    { label: '💰 Produk Mulai 15rb', query: 'ada rekomendasi kado rajut yang harganya terjangkau?' },
     { label: '✨ Gantungan Kunci Gemas', query: 'mau lihat koleksi keychain rajut lucu' },
     { label: '🎀 Bando & Pouch Aesthetic', query: 'rekomendasi pouch dan bando rajut' },
     { label: '💝 Kado Buat Pacar', query: 'ide hadiah manis dan romantis buat pacar' },
@@ -102,6 +103,7 @@ export default function GiftChatbot({
       );
 
     const bintang = findProd('bintang');
+    const bunga = findProd('bunga');
     const pita = findProd('pita');
     const pouch = findProd('pouch');
     const hairband = findProd('hairband') || findProd('bando');
@@ -119,16 +121,19 @@ export default function GiftChatbot({
       matchedProducts = [pita, hairband, pouch].filter(Boolean);
 
     // 3. Budget / Harga / Murah / 15
-    } else if (q.includes('budget') || q.includes('harga') || q.includes('murah') || q.includes('15') || q.includes('hemat')) {
+    } else if (q.includes('budget') || q.includes('harga') || q.includes('murah') || q.includes('terjangkau') || q.includes('15') || q.includes('hemat')) {
+      const sortedByPrice = [...products].sort((a, b) => (Number(a.price) || 0) - (Number(b.price) || 0));
+      const minP = sortedByPrice[0]?.price || 15000;
+      const maxP = sortedByPrice[sortedByPrice.length - 1]?.price || 45000;
       replyText =
-        'Kabar baik banget beb! 🎉\n\nDi Knot & Bloom, **SEMUA PRODUK KAMI dibanderol cuma Rp 15.000 saja per item!**\n\nMulai dari Keychain Bintang, Keychain Pita, Pouch Mini, sampai Hairband semuanya Rp 15.000 dengan kualitas rajutan premium handmade. Jadi kamu bisa pilih sesukamu tanpa khawatir kantong jebol! 💸💖';
-      matchedProducts = products.slice(0, 4);
+        `Kabar baik banget beb! 🎉\n\nKoleksi handmade Knot & Bloom sangat ramah di kantong, **mulai dari ${formatRupiah(minP)} hingga ${formatRupiah(maxP)}** saja!\n\nMulai dari gantungan kunci rajut sampai pouch dan hairband semuanya dirajut rapi dengan benang premium. Yuk pilih yang paling pas di bawah ini! 💸💖`;
+      matchedProducts = sortedByPrice.slice(0, 4);
 
     // 4. Gantungan Kunci / Keychain
-    } else if (q.includes('gantungan') || q.includes('keychain') || q.includes('kunci') || q.includes('tas')) {
+    } else if (q.includes('gantungan') || q.includes('keychain') || q.includes('kunci')) {
       replyText =
-        'Koleksi gantungan kunci rajut kita super best-seller lho! ✨\n\nAda **Keychain Bintang** (tersedia warna Kuning & Pink) yang imut ceria, dan **Keychain Pita** (warna Kuning, Biru, & Putih) yang manis dan aesthetic. Cocok banget digantung di tas ransel, totebag, atau kunci motor.';
-      matchedProducts = [bintang, pita].filter(Boolean);
+        'Koleksi gantungan kunci rajut kita super best-seller lho! ✨\n\nAda **Keychain Bintang**, **Keychain Bunga**, dan **Keychain Pita** dengan pilihan warna pastel yang manis dan aesthetic. Cocok banget digantung di tas ransel, totebag, atau kunci motor.';
+      matchedProducts = [bintang, bunga, pita].filter(Boolean);
 
     // 5. Pouch / Dompet / Tempat Koin
     } else if (q.includes('pouch') || q.includes('dompet') || q.includes('tempat koin') || q.includes('tas')) {
@@ -139,7 +144,7 @@ export default function GiftChatbot({
     // 6. Hairband / Bando
     } else if (q.includes('hairband') || q.includes('bando') || q.includes('rambut') || q.includes('hijab')) {
       replyText =
-        'Bando rajut (Hairband) kami menggunakan benang rajut lembut yang melapisi bando fleksibel! 🎀\n\nNggak bikin kepala sakit atau pusing saat dipakai seharian. Warnanya pink pastel yang manis banget dipakai buat hangout atau kuliah!';
+        'Hairband Bunga Matahari kami dirajut dengan benang lembut dan tali ikat yang nyaman! 🌻\n\nNggak bikin kepala sakit atau pusing saat dipakai seharian. Cantik banget dipakai untuk hangout atau kuliah!';
       matchedProducts = [hairband].filter(Boolean);
 
     // 7. Warna Pink
@@ -161,9 +166,10 @@ export default function GiftChatbot({
       matchedProducts = products.slice(0, 2);
 
     // 10. Pengiriman & Pembayaran
-    } else if (q.includes('ongkir') || q.includes('kirim') || q.includes('bayar') || q.includes('qris') || q.includes('midtrans')) {
+    } else if (q.includes('ongkir') || q.includes('kirim') || q.includes('bayar') || q.includes('qris') || q.includes('midtrans') || q.includes('cod')) {
       replyText =
-        'Pembayaran di Knot & Bloom sudah terintegrasi instan dengan **QRIS Midtrans** 💳 (bisa scan pakai GoPay, OVO, Dana, ShopeePay, BCA Mobile, dll).\n\nPengiriman aman ke seluruh Indonesia dengan opsi Reguler maupun Instant. Paket dikemas rapi & estetik siap untuk kado!';
+        'Pembayaran di Knot & Bloom sudah mendukung **QRIS Instan Midtrans** 💳 (GoPay, OVO, DANA, ShopeePay, LinkAja, m-banking) maupun **COD Tunai** saat pesanan diantar.\n\nPengantaran langsung se-Palembang flat **Rp 5.000** dan **GRATIS ONGKIR** untuk belanja minimal **Rp 50.000**! ✨';
+      matchedProducts = products.slice(0, 2);
 
     // 11. Salam / Greeting
     } else if (q.includes('halo') || q.includes('hai') || q.includes('pagi') || q.includes('siang') || q.includes('malam') || q.includes('assalam')) {
@@ -174,42 +180,73 @@ export default function GiftChatbot({
     // Default Fallback
     } else {
       replyText =
-        'Pertanyaan yang menarik! ✨ Di Knot & Bloom, kami punya koleksi gantungan kunci bintang, pita, bando rambut, dan pouch mini rajut handmade dengan harga serba Rp 15.000.\n\nKamu bisa intip beberapa produk rekomendasi terfavorit di bawah ini ya beb:';
+        'Pertanyaan yang menarik! ✨ Di Knot & Bloom, kami punya koleksi gantungan kunci (bintang, bunga, pita), hairband bunga matahari, dan pouch mini rajut handmade mulai dari Rp 15.000.\n\nKamu bisa intip beberapa produk rekomendasi terfavorit di bawah ini ya beb:';
       matchedProducts = products.slice(0, 3);
     }
 
     return { replyText, matchedProducts };
   };
 
-  const handleSendMessage = (textToSend) => {
-    const query = textToSend || inputText;
-    if (!query.trim()) return;
+  const handleSendMessage = async (textToSend) => {
+    const query = (textToSend || inputText || '').trim();
+    if (!query || isTyping) return;
 
     const userMsg = {
       id: Date.now(),
       sender: 'user',
-      text: query.trim(),
+      text: query,
       timestamp: new Date().toLocaleTimeString('id-ID', { hour: '2-digit', minute: '2-digit' })
     };
+
+    const historyForApi = messages.slice(-6).map((m) => ({
+      role: m.sender === 'user' ? 'user' : 'assistant',
+      content: m.text
+    }));
 
     setMessages((prev) => [...prev, userMsg]);
     setInputText('');
     setIsTyping(true);
 
-    // Simulate smart thinking delay
-    setTimeout(() => {
-      const { replyText, matchedProducts } = generateBotReply(query);
-      const botMsg = {
-        id: Date.now() + 1,
-        sender: 'bot',
-        text: replyText,
-        timestamp: new Date().toLocaleTimeString('id-ID', { hour: '2-digit', minute: '2-digit' }),
-        recommendations: matchedProducts
-      };
+    let replyText = '';
+    let matchedProducts = [];
 
-      setMessages((prev) => [...prev, botMsg]);
-      setIsTyping(false);
-    }, 700);
+    try {
+      const apiRes = await fetchApiJson('/api/chat', {
+        method: 'POST',
+        headers: { 'Content-Type': 'application/json' },
+        body: JSON.stringify({
+          message: query,
+          history: historyForApi,
+          products
+        })
+      });
+
+      if (apiRes?.success && apiRes.reply) {
+        replyText = apiRes.reply;
+        const slugs = Array.isArray(apiRes.recommendedSlugs) ? apiRes.recommendedSlugs : [];
+        matchedProducts = slugs
+          .map((slug) => products.find((p) => p.slug === slug))
+          .filter(Boolean);
+      } else {
+        throw new Error('Empty DeepSeek response');
+      }
+    } catch (err) {
+      console.warn('[BloomBot] Beralih ke balasan lokal:', err?.message || err);
+      const local = generateBotReply(query);
+      replyText = local.replyText;
+      matchedProducts = local.matchedProducts;
+    }
+
+    const botMsg = {
+      id: Date.now() + 1,
+      sender: 'bot',
+      text: replyText,
+      timestamp: new Date().toLocaleTimeString('id-ID', { hour: '2-digit', minute: '2-digit' }),
+      recommendations: matchedProducts
+    };
+
+    setMessages((prev) => [...prev, botMsg]);
+    setIsTyping(false);
   };
 
   const handleResetChat = () => {
@@ -420,7 +457,7 @@ export default function GiftChatbot({
             <button
               type="submit"
               className="chatbot-send-btn"
-              disabled={!inputText.trim()}
+              disabled={!inputText.trim() || isTyping}
               title="Kirim pesan"
             >
               <Send size={16} />

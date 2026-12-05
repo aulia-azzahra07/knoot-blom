@@ -16,7 +16,7 @@ function getApiBaseCandidates() {
   return candidates;
 }
 
-async function fetchApiJson(path, options = {}) {
+export async function fetchApiJson(path, options = {}) {
   const candidates = getApiBaseCandidates();
   let lastError = null;
 

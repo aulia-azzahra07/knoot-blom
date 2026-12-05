@@ -2,6 +2,7 @@ const express = require("express");
 const cors = require("cors");
 const path = require("path");
 require("dotenv").config({ path: path.join(__dirname, ".env") });
+require("dotenv").config({ path: path.join(__dirname, "../.env") });
 
 const supabase = require("./supabase");
 const app = express();
@@ -508,6 +509,17 @@ app.get("/api/orders/check-status/:midtransOrderId", async (req, res) => {
         return handler(req, res);
     } catch (err) {
         console.error("Check Order Status Error:", err);
+        res.status(500).json({ success: false, message: err.message });
+    }
+});
+
+// Chatbot BloomBot via DeepSeek API — berbagi handler dengan /api/chat.js
+app.post("/api/chat", async (req, res) => {
+    try {
+        const { default: handler } = await import("../api/chat.js");
+        return handler(req, res);
+    } catch (err) {
+        console.error("Chat API Route Error:", err);
         res.status(500).json({ success: false, message: err.message });
     }
 });
