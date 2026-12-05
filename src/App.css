@@ -430,8 +430,9 @@
 
 .categories-grid {
   display: grid;
-  grid-template-columns: repeat(4, 1fr);
-  gap: 16px;
+  grid-template-columns: repeat(3, minmax(0, 260px));
+  justify-content: center;
+  gap: 20px;
 }
 
 .category-pill-card {
@@ -552,16 +553,18 @@
 .promo-banners-grid {
   display: grid;
   grid-template-columns: 1fr;
+  max-width: 780px;
+  margin: 0 auto;
   gap: 24px;
 }
 
 .promo-banner-box {
   border-radius: var(--radius-xl);
-  padding: 36px;
+  padding: 26px 32px;
   display: grid;
-  grid-template-columns: 1.2fr 0.8fr;
+  grid-template-columns: 1fr 190px;
   align-items: center;
-  gap: 20px;
+  gap: 24px;
   box-shadow: var(--shadow-sm);
   border: 1px solid transparent;
   transition: var(--transition);
@@ -622,8 +625,9 @@
 }
 
 .promo-banner-img {
-  width: 100%;
-  aspect-ratio: 1 / 1;
+  width: 190px;
+  height: 190px;
+  justify-self: end;
   border-radius: var(--radius-lg);
   overflow: hidden;
   box-shadow: 0 8px 24px rgba(0, 0, 0, 0.08);
@@ -5269,7 +5273,8 @@
   }
 
   .categories-grid {
-    grid-template-columns: repeat(3, 1fr);
+    grid-template-columns: repeat(3, minmax(0, 220px));
+    justify-content: center;
   }
 
   .products-grid-4 {
@@ -5315,7 +5320,8 @@
   }
 
   .categories-grid {
-    grid-template-columns: repeat(2, 1fr);
+    grid-template-columns: repeat(3, minmax(0, 1fr));
+    gap: 10px;
   }
 
   .promo-banners-grid {
@@ -8146,12 +8152,13 @@
    ========================================================================== */
 
 .auth-page-wrapper {
-  min-height: calc(100vh - 120px);
+  width: 100%;
+  min-height: calc(100vh - 130px);
   display: flex;
   align-items: center;
   justify-content: center;
-  padding: 48px 16px;
-  background: linear-gradient(135deg, #FFF0F5 0%, #FFF5EB 50%, #FFE4EE 100%);
+  padding: 48px 16px 72px;
+  background: radial-gradient(circle at 50% 18%, rgba(255, 134, 193, 0.14) 0%, rgba(254, 222, 164, 0.1) 45%, transparent 78%);
   box-sizing: border-box;
 }
 
@@ -9403,7 +9410,8 @@
 /* ── TOAST NOTIFICATIONS ─────────────────────────────────────────────── */
 .toast-container {
   position: fixed;
-  bottom: 24px;
+  top: 88px;
+  bottom: auto;
   left: 50%;
   transform: translateX(-50%);
   z-index: 9999;
@@ -9905,7 +9913,8 @@
 
 @media (max-width: 1024px) {
   .categories-grid {
-    grid-template-columns: repeat(2, 1fr);
+    grid-template-columns: repeat(3, minmax(0, 220px));
+    justify-content: center;
   }
 
   .values-grid {
@@ -10168,7 +10177,20 @@
   }
 
   .promo-banner-img {
-    max-height: 220px;
+    width: 100%;
+    max-width: 210px;
+    height: auto;
+    aspect-ratio: 1 / 1;
+    justify-self: center;
+    margin: 0 auto;
+  }
+
+  .toast-container {
+    top: 80px;
+    bottom: auto;
+    left: 12px;
+    right: 12px;
+    transform: none;
   }
 
   .products-grid-4,
@@ -10427,11 +10449,16 @@
   }
 
   .category-pill-card {
-    padding: 14px 10px;
+    padding: 14px 8px;
+  }
+
+  .cat-icon-circle {
+    width: 46px;
+    height: 46px;
   }
 
   .cat-pill-name {
-    font-size: 0.84rem;
+    font-size: 0.78rem;
   }
 
   /* Stepper 4 tahap tetap sejajar & terbaca rapi di HP kecil */
@@ -10482,9 +10509,10 @@
   }
 
   .toast-container {
+    top: calc(74px + env(safe-area-inset-top));
+    bottom: auto;
     left: 10px;
     right: 10px;
-    bottom: calc(18px + env(safe-area-inset-bottom));
     transform: none;
   }
 

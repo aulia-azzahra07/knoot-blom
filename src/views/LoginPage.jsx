@@ -106,7 +106,7 @@ export default function LoginPage({ onLoginSuccess, onNavigate, showToast }) {
   };
 
   return (
-    <div className="auth-page-wrapper container fade-in">
+    <div className="auth-page-wrapper fade-in">
       <div className="auth-card-box">
 
         {/* Logo & Brand */}
