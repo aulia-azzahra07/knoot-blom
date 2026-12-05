@@ -1,6 +1,28 @@
 import { getSupabaseAdmin, setCorsHeaders } from './_midtrans.js';
 
-const DEEPSEEK_API_URL = 'https://api.deepseek.com/chat/completions';
+const DEFAULT_DEEPSEEK_API_URL = 'https://api.deepseek.com/chat/completions';
+const DEFAULT_DEPLOY_API_URL = 'https://api.deploy.com/api/v1/chat/completions';
+const DEFAULT_DEEPSEEK_MODEL = 'deepseek-chat';
+const DEFAULT_DEPLOY_MODEL = 'deepseek-ai/deepseek-v4.1-flash-1017';
+
+function resolveChatProviderConfig() {
+  const deployKey = (process.env.DEPLOY_API_KEY || '').trim();
+  const deepseekKey = (process.env.DEEPSEEK_API_KEY || '').trim();
+  const apiKey = deployKey || deepseekKey;
+  const isDeploy = Boolean(deployKey) || (Boolean(apiKey) && !apiKey.startsWith('sk-'));
+
+  const apiUrl = (process.env.DEEPSEEK_API_URL || '').trim() ||
+    (isDeploy ? DEFAULT_DEPLOY_API_URL : DEFAULT_DEEPSEEK_API_URL);
+  const model = (process.env.DEEPSEEK_MODEL || '').trim() ||
+    (isDeploy ? DEFAULT_DEPLOY_MODEL : DEFAULT_DEEPSEEK_MODEL);
+
+  return {
+    apiKey,
+    apiUrl,
+    model,
+    provider: isDeploy ? 'deploy-deepseek' : 'deepseek'
+  };
+}
 
 function formatRupiah(val) {
   return 'Rp ' + Number(val || 0).toLocaleString('id-ID');
@@ -74,12 +96,12 @@ export default async function handler(req, res) {
   }
 
   try {
-    const apiKey = (process.env.DEEPSEEK_API_KEY || '').trim();
+    const { apiKey, apiUrl, model, provider } = resolveChatProviderConfig();
     if (!apiKey) {
       return res.status(503).json({
         success: false,
         code: 'MISSING_API_KEY',
-        message: 'DEEPSEEK_API_KEY belum diatur di environment server.'
+        message: 'DEPLOY_API_KEY / DEEPSEEK_API_KEY belum diatur di environment server.'
       });
     }
 
@@ -131,14 +153,14 @@ Isi "recommendedSlugs" maksimal 3 slug persis dari KATALOG RESMI yang paling rel
           }))
       : [];
 
-    const dsRes = await fetch(DEEPSEEK_API_URL, {
+    const dsRes = await fetch(apiUrl, {
       method: 'POST',
       headers: {
         'Content-Type': 'application/json',
         Authorization: `Bearer ${apiKey}`
       },
       body: JSON.stringify({
-        model: 'deepseek-chat',
+        model,
         messages: [
           { role: 'system', content: systemPrompt },
           ...safeHistory,
@@ -179,7 +201,8 @@ Isi "recommendedSlugs" maksimal 3 slug persis dari KATALOG RESMI yang paling rel
 
     return res.status(200).json({
       success: true,
-      provider: 'deepseek',
+      provider,
+      model,
       reply,
       recommendedSlugs
     });
@@ -191,3 +214,4 @@ Isi "recommendedSlugs" maksimal 3 slug persis dari KATALOG RESMI yang paling rel
     });
   }
 }
+
