@@ -790,8 +790,14 @@ export default function App() {
     }
   };
 
-  // Add to Cart (selalu gunakan harga terbaru dari products.price & validasi produk/varian aktif + stok)
+  // Add to Cart (wajib login; selalu gunakan harga terbaru dari products.price & validasi produk/varian aktif + stok)
   const handleAddToCart = (product) => {
+    if (!currentUser) {
+      pendingViewRef.current = currentView === 'login' ? 'shop' : currentView;
+      showToast('⚠️ Silakan login terlebih dahulu untuk menambahkan produk ke keranjang.');
+      navigateTo('login');
+      return;
+    }
     if (isRemovedLegacyItem(product)) return;
     const qtyToAdd = Math.max(1, Number(product.quantity) || 1);
     const isCustom = Boolean(product.isCustom);

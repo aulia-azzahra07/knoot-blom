@@ -224,12 +224,12 @@ export default function Navbar({
               ) : (
                 <button
                   type="button"
-                  className="btn-navbar-login"
+                  className={`action-icon-btn ${currentView === 'login' ? 'active' : ''}`}
                   onClick={() => handleNavClick('login')}
-                  title="Masuk ke Akun Anda"
+                  title="Masuk / Daftar"
+                  aria-label="Masuk atau Daftar"
                 >
-                  <LogIn size={16} />
-                  <span>Masuk / Daftar</span>
+                  <LogIn size={20} />
                 </button>
               )}
             </div>
