@@ -14,11 +14,11 @@ export default async function handler(req, res) {
   }
 
   try {
-    const { serverKey } = getMidtransConfig();
+    const { serverKey, signatureKey } = getMidtransConfig();
     const supabase = getSupabaseAdmin();
     const notification = typeof req.body === 'string' ? JSON.parse(req.body || '{}') : (req.body || {});
 
-    const isValid = verifyMidtransSignature(notification, serverKey);
+    const isValid = verifyMidtransSignature(notification, [signatureKey, serverKey]);
     if (!isValid) {
       console.warn('[Midtrans Webhook] Signature tidak valid untuk order:', notification?.order_id);
       return res.status(403).json({

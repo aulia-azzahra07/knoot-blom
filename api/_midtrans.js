@@ -5,6 +5,7 @@ const UUID_REGEX = /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12
 
 export function getMidtransConfig() {
   const serverKey = (process.env.MIDTRANS_SERVER_KEY || '').trim();
+  const signatureKey = (process.env.MIDTRANS_SIGNATURE_KEY || '').trim();
   const clientKey = (process.env.MIDTRANS_CLIENT_KEY || '').trim();
   const isProdEnv = String(process.env.MIDTRANS_IS_PRODUCTION || 'false').trim().toLowerCase() === 'true';
   const isProduction = isProdEnv && !serverKey.startsWith('SB-');
@@ -17,7 +18,7 @@ export function getMidtransConfig() {
     ? 'https://api.midtrans.com'
     : 'https://api.sandbox.midtrans.com';
 
-  return { serverKey, clientKey, isProduction, baseUrl };
+  return { serverKey, signatureKey, clientKey, isProduction, baseUrl };
 }
 
 export function getSupabaseAdmin() {
@@ -57,13 +58,21 @@ export function mapMidtransStatus(transactionStatus, fraudStatus = 'accept') {
   return 'belum_dibayar';
 }
 
-export function verifyMidtransSignature({ order_id, status_code, gross_amount, signature_key }, serverKey) {
-  if (!order_id || !status_code || !gross_amount || !signature_key || !serverKey) {
+export function verifyMidtransSignature({ order_id, status_code, gross_amount, signature_key }, keys) {
+  const candidateKeys = (Array.isArray(keys) ? keys : [keys])
+    .map((k) => String(k || '').trim())
+    .filter(Boolean);
+
+  if (!order_id || !status_code || !gross_amount || !signature_key || candidateKeys.length === 0) {
     return false;
   }
-  const raw = `${order_id}${status_code}${gross_amount}${serverKey}`;
-  const expected = crypto.createHash('sha512').update(raw).digest('hex');
-  return expected === String(signature_key).toLowerCase();
+
+  const normalizedIncoming = String(signature_key).toLowerCase();
+  return candidateKeys.some((key) => {
+    const raw = `${order_id}${status_code}${gross_amount}${key}`;
+    const expected = crypto.createHash('sha512').update(raw).digest('hex');
+    return expected === normalizedIncoming;
+  });
 }
 
 export async function insertPaymentRecordSafe(supabase, payload) {

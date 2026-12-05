@@ -14,7 +14,7 @@ import {
   QrCode
 } from 'lucide-react';
 import confetti from 'canvas-confetti';
-import { createCashOrderDirectly } from '../services/orderService';
+import { createCashOrderDirectly, getLocalExpressApiBase } from '../services/orderService';
 import { createQrisTransaction } from '../services/paymentService';
 import { fetchProductsByIds } from '../services/productService';
 import { getSafeProductImage, handleProductImageError } from '../utils/productImage';
@@ -243,49 +243,51 @@ export default function CheckoutPage({
 
       // ── CABANG 2: PEMBAYARAN TUNAI (COD) ─────────────────────────────────
       let result = null;
-      let usedBackend = false;
+      const localApiBase = getLocalExpressApiBase();
 
-      // ── Coba Backend Express API ──────────────────────────────────────────
-      try {
-        const response = await fetch('http://localhost:5000/api/create-transaction', {
-          method: 'POST',
-          headers: { 'Content-Type': 'application/json' },
-          body: JSON.stringify({
-            customerName: fullName.trim(),
-            phone: phone.trim(),
-            address: formattedAddress,
-            subtotal: verifiedSubtotal,
-            shippingCost: verifiedShippingCost,
-            total: verifiedTotal,
-            notes: orderNotes.trim(),
-            userId: authUser.id,
-            cartItems: verifiedCartItems.map((item) => ({
-              id: item.id,
-              name: item.name,
-              price: item.price,
-              quantity: item.quantity,
-              selectedColor: item.selectedColor?.name || item.selectedColor || null,
-            })),
-          }),
-        });
+      // ── Coba Backend Express API (khusus localhost / VITE_API_BASE_URL) ─
+      if (localApiBase) {
+        try {
+          const response = await fetch(`${localApiBase}/api/create-transaction`, {
+            method: 'POST',
+            headers: { 'Content-Type': 'application/json' },
+            body: JSON.stringify({
+              customerName: fullName.trim(),
+              phone: phone.trim(),
+              address: formattedAddress,
+              subtotal: verifiedSubtotal,
+              shippingCost: verifiedShippingCost,
+              total: verifiedTotal,
+              notes: orderNotes.trim(),
+              userId: authUser.id,
+              cartItems: verifiedCartItems.map((item) => ({
+                id: item.id,
+                name: item.name,
+                price: item.price,
+                quantity: item.quantity,
+                selectedColor: item.selectedColor?.name || item.selectedColor || null,
+              })),
+            }),
+          });
 
-        const json = await response.json();
-        if (response.ok && json.success) {
-          result = json;
-          usedBackend = true;
-          console.log('[Checkout] ✅ Pesanan via backend berhasil:', json.orderNumber);
-        } else {
-          // Backend aktif tapi return error — tampilkan dan BERHENTI
-          console.error('[Checkout] Backend error:', json);
-          throw new Error(json.message || 'Gagal membuat pesanan melalui server.');
+          const json = await response.json();
+          if (response.ok && json.success) {
+            result = json;
+            console.log('[Checkout] ✅ Pesanan via backend berhasil:', json.orderNumber);
+          } else {
+            // Backend aktif tapi return error — tampilkan dan BERHENTI
+            console.error('[Checkout] Backend error:', json);
+            const serverErr = new Error(json.message || 'Gagal membuat pesanan melalui server.');
+            serverErr.isServerError = true;
+            throw serverErr;
+          }
+        } catch (backendErr) {
+          if (backendErr?.isServerError) {
+            throw backendErr;
+          }
+          // Server offline / network error -> fallback ke Supabase langsung
+          console.warn('[Checkout] Backend offline, beralih ke Supabase langsung...');
         }
-      } catch (backendErr) {
-        if (backendErr.message && !backendErr.message.includes('fetch') && !backendErr.message.includes('NetworkError') && !backendErr.message.includes('Failed to fetch')) {
-          // Error bukan "server offline" — lempar ke user
-          throw backendErr;
-        }
-        // Server offline / tidak aktif → fallback ke Supabase langsung
-        console.warn('[Checkout] Backend offline, beralih ke Supabase langsung...');
       }
 
       // ── Fallback: Supabase SDK langsung (jika backend offline) ───────────

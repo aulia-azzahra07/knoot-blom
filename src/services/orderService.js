@@ -2,7 +2,18 @@ import { supabase } from '../lib/supabase';
 import { fetchProductsByIds } from './productService';
 import { PRODUCT_IMAGE_PLACEHOLDER } from '../utils/productImage';
 
-const API_BASE_URL = 'http://localhost:5000';
+const CONFIGURED_API_BASE = (import.meta.env.VITE_API_BASE_URL || '').replace(/\/+$/, '');
+
+export const getLocalExpressApiBase = () => {
+  if (CONFIGURED_API_BASE) return CONFIGURED_API_BASE;
+  if (typeof window !== 'undefined') {
+    const host = window.location.hostname;
+    if (host === 'localhost' || host === '127.0.0.1') {
+      return 'http://localhost:5000';
+    }
+  }
+  return null;
+};
 
 /**
  * Ambil map produk (byId & byName) -> image_url langsung dari tabel `products` Supabase.
@@ -466,28 +477,31 @@ export const updateOrderStatusOnServer = async (orderId, newStatus, options = {}
     console.warn('[OrderService] Gagal memanggil RPC:', rpcCatch.message);
   }
 
-  // 2. Prioritas Kedua: Backend Express API (server-side state machine validation)
-  try {
-    const res = await fetch(`${API_BASE_URL}/api/orders/${encodeURIComponent(orderId)}/status`, {
-      method: 'PATCH',
-      headers: {
-        'Content-Type': 'application/json'
-      },
-      body: JSON.stringify({
-        status: newStatus,
-        estimasi_antar: cleanEstimasi,
-        pengantar: cleanPengantar,
-        alasan_batal: cleanAlasan
-      })
-    });
+  // 2. Prioritas Kedua: Backend Express API lokal / terkonfigurasi (jika tersedia)
+  const apiBaseUrl = getLocalExpressApiBase();
+  if (apiBaseUrl) {
+    try {
+      const res = await fetch(`${apiBaseUrl}/api/orders/${encodeURIComponent(orderId)}/status`, {
+        method: 'PATCH',
+        headers: {
+          'Content-Type': 'application/json'
+        },
+        body: JSON.stringify({
+          status: newStatus,
+          estimasi_antar: cleanEstimasi,
+          pengantar: cleanPengantar,
+          alasan_batal: cleanAlasan
+        })
+      });
 
-    const data = await res.json();
-    if (res.ok && data.success) {
-      return data;
+      const data = await res.json();
+      if (res.ok && data.success) {
+        return data;
+      }
+      return { success: false, message: data.message || 'Gagal mengubah status di server.' };
+    } catch (err) {
+      console.warn('Backend API tidak merespons, beralih ke fallback Supabase:', err.message);
     }
-    return { success: false, message: data.message || 'Gagal mengubah status di server.' };
-  } catch (err) {
-    console.warn('Backend API tidak merespons, beralih ke fallback Supabase:', err.message);
   }
 
   // 3. Fallback langsung ke Supabase (tetap validasi urutan status terhadap data DB saat ini)
@@ -599,26 +613,29 @@ export const fetchCustomerOrders = async (userId) => {
 
   const productImagesMap = await fetchProductImagesMap();
 
-  // 1. Prioritas Utama: Mengambil via API Backend Express dengan Bearer Token
-  try {
-    const { data: { session } } = await supabase.auth.getSession();
-    const token = session?.access_token;
+  // 1. Prioritas Utama: Mengambil via API Backend Express (khusus localhost / VITE_API_BASE_URL)
+  const apiBaseUrl = getLocalExpressApiBase();
+  if (apiBaseUrl) {
+    try {
+      const { data: { session } } = await supabase.auth.getSession();
+      const token = session?.access_token;
 
-    if (token) {
-      const res = await fetch(`${API_BASE_URL}/api/customer/orders`, {
-        headers: {
-          Authorization: `Bearer ${token}`
-        }
-      });
-      if (res.ok) {
-        const json = await res.json();
-        if (json.success && Array.isArray(json.orders)) {
-          return json.orders.map((o) => mapSupabaseOrderToUi(o, productImagesMap));
+      if (token) {
+        const res = await fetch(`${apiBaseUrl}/api/customer/orders`, {
+          headers: {
+            Authorization: `Bearer ${token}`
+          }
+        });
+        if (res.ok) {
+          const json = await res.json();
+          if (json.success && Array.isArray(json.orders)) {
+            return json.orders.map((o) => mapSupabaseOrderToUi(o, productImagesMap));
+          }
         }
       }
+    } catch (apiErr) {
+      // Backend API offline / dev mode -> lanjut ke Supabase SDK langsung
     }
-  } catch (apiErr) {
-    // Backend API offline / dev mode -> lanjut ke Supabase SDK langsung
   }
 
   // Query langsung ke Supabase dengan filter ketat user_id
@@ -653,33 +670,36 @@ export const fetchCustomerOrderDetail = async (orderId, userId) => {
 
   const productImagesMap = await fetchProductImagesMap();
 
-  // 1. Coba lewat backend Express endpoint /api/customer/orders/:orderId
-  try {
-    const { data: { session } } = await supabase.auth.getSession();
-    const token = session?.access_token;
+  // 1. Coba lewat backend Express endpoint /api/customer/orders/:orderId (khusus localhost / VITE_API_BASE_URL)
+  const apiBaseUrl = getLocalExpressApiBase();
+  if (apiBaseUrl) {
+    try {
+      const { data: { session } } = await supabase.auth.getSession();
+      const token = session?.access_token;
 
-    if (token) {
-      const res = await fetch(`${API_BASE_URL}/api/customer/orders/${encodeURIComponent(orderId)}`, {
-        headers: {
-          Authorization: `Bearer ${token}`
+      if (token) {
+        const res = await fetch(`${apiBaseUrl}/api/customer/orders/${encodeURIComponent(orderId)}`, {
+          headers: {
+            Authorization: `Bearer ${token}`
+          }
+        });
+        const json = await res.json();
+        if (!res.ok) {
+          const err = new Error(json.message || 'Gagal memuat detail pesanan');
+          err.status = res.status;
+          throw err;
         }
-      });
-      const json = await res.json();
-      if (!res.ok) {
-        const err = new Error(json.message || 'Gagal memuat detail pesanan');
-        err.status = res.status;
-        throw err;
+        if (json.success && json.order) {
+          return {
+            order: mapSupabaseOrderToUi(json.order, productImagesMap),
+            history: json.history || []
+          };
+        }
       }
-      if (json.success && json.order) {
-        return {
-          order: mapSupabaseOrderToUi(json.order, productImagesMap),
-          history: json.history || []
-        };
+    } catch (apiErr) {
+      if (apiErr.status === 403 || apiErr.status === 404) {
+        throw apiErr; // Lempar status 403 / 404 ke UI
       }
-    }
-  } catch (apiErr) {
-    if (apiErr.status === 403 || apiErr.status === 404) {
-      throw apiErr; // Lempar status 403 / 404 ke UI
     }
   }
 
