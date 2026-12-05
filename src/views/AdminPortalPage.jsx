@@ -38,7 +38,7 @@ import {
 } from 'lucide-react';
 import { CATEGORIES } from '../data/products';
 import AdminCustomerChat from '../components/AdminCustomerChat';
-import { checkQrisPaymentStatus } from '../services/paymentService';
+import { checkQrisPaymentStatus, isMidtransOrder } from '../services/paymentService';
 import {
   getAdminTotalUnreadCount,
   subscribeToAllMessages,
@@ -168,10 +168,10 @@ export default function AdminPortalPage({
     try {
       const res = await checkQrisPaymentStatus(order.id);
       if (res.paid || res.paymentStatus === 'dibayar') {
-        if (showToast) showToast(`✓ Pembayaran QRIS pesanan #${order.id} telah lunas!`);
+        if (showToast) showToast(`✓ Pembayaran Midtrans pesanan #${order.id} telah lunas!`);
         if (onRefreshOrders) await onRefreshOrders();
       } else {
-        if (showToast) showToast(`Status QRIS #${order.id}: ${res.transactionStatus || 'pending'}.`);
+        if (showToast) showToast(`Status pembayaran #${order.id}: ${res.transactionStatus || 'pending'}.`);
         if (onRefreshOrders) await onRefreshOrders();
       }
     } catch (err) {
@@ -813,9 +813,9 @@ export default function AdminPortalPage({
 
                     {/* Order Action Footer */}
                     <div className="order-card-footer">
-                      {/* Status Pembayaran (QRIS vs COD) */}
+                      {/* Status Pembayaran (Midtrans vs COD lama) */}
                       {order.status !== 'Selesai' && order.status !== 'Dibatalkan' && (
-                        String(order.paymentMethod || '').toUpperCase() === 'QRIS' ? (
+                        isMidtransOrder(order) ? (
                           <div style={{ display: 'flex', alignItems: 'center', gap: '8px', flexWrap: 'wrap' }}>
                             <div
                               className="cod-collect-notice"
@@ -830,12 +830,12 @@ export default function AdminPortalPage({
                               <QrCode size={15} />
                               <strong>
                                 {order.paymentStatus === 'dibayar'
-                                  ? `✓ Lunas QRIS: ${formatRupiah(order.total)}`
+                                  ? `✓ Lunas (${order.paymentMethod || 'Midtrans'}): ${formatRupiah(order.total)}`
                                   : order.paymentStatus === 'kadaluarsa'
-                                  ? `QRIS Kedaluwarsa (${formatRupiah(order.total)})`
+                                  ? `Kedaluwarsa (${order.paymentMethod || 'Midtrans'}): ${formatRupiah(order.total)}`
                                   : order.paymentStatus === 'gagal'
-                                  ? `QRIS Gagal (${formatRupiah(order.total)})`
-                                  : `⏳ Menunggu QRIS: ${formatRupiah(order.total)}`}
+                                  ? `Gagal (${order.paymentMethod || 'Midtrans'}): ${formatRupiah(order.total)}`
+                                  : `⏳ Menunggu ${order.paymentMethod || 'Midtrans'}: ${formatRupiah(order.total)}`}
                               </strong>
                             </div>
                             {order.paymentStatus !== 'dibayar' && (
@@ -845,10 +845,10 @@ export default function AdminPortalPage({
                                 disabled={checkingQrisOrderId === order.id}
                                 onClick={() => handleAdminCheckQris(order)}
                                 style={{ display: 'inline-flex', alignItems: 'center', gap: '4px' }}
-                                title="Periksa status pembayaran QRIS ke Midtrans"
+                                title="Periksa status pembayaran ke Midtrans"
                               >
                                 <RefreshCw size={13} className={checkingQrisOrderId === order.id ? 'spin-icon' : ''} />
-                                <span>{checkingQrisOrderId === order.id ? 'Cek...' : 'Cek QRIS'}</span>
+                                <span>{checkingQrisOrderId === order.id ? 'Cek...' : 'Cek Midtrans'}</span>
                               </button>
                             )}
                           </div>
@@ -938,8 +938,8 @@ export default function AdminPortalPage({
                         {/* Final state badges (tidak dapat diubah lagi) */}
                         {order.status === 'Selesai' && (
                           <span className="status-pill badge-completed">
-                            {String(order.paymentMethod || '').toUpperCase() === 'QRIS'
-                              ? '✓ Selesai — QRIS Lunas'
+                            {isMidtransOrder(order)
+                              ? `✓ Selesai — ${order.paymentMethod || 'Midtrans'} Lunas`
                               : '✓ Selesai — COD Dibayar'}
                           </span>
                         )}
@@ -1478,7 +1478,7 @@ export default function AdminPortalPage({
                       <span>Metode Pembayaran:</span>
                       <strong>
                         {selectedOrderForInvoice.paymentMethod}
-                        {String(selectedOrderForInvoice.paymentMethod || '').toUpperCase() === 'QRIS'
+                        {isMidtransOrder(selectedOrderForInvoice)
                           ? selectedOrderForInvoice.paymentStatus === 'dibayar'
                             ? ' (Lunas)'
                             : ' (Belum Dibayar)'

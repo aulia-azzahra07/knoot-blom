@@ -131,11 +131,11 @@ export async function syncMidtransTransactionToDb(supabase, midtransData) {
         await supabase.from('order_status_history').insert({
           order_id: orderRow.id,
           status: orderRow.order_status || 'Dirajut',
-          keterangan: `Pembayaran QRIS sebesar Rp ${Number(orderRow.total || 0).toLocaleString('id-ID')} telah berhasil diverifikasi otomatis via Midtrans.`,
+          keterangan: `Pembayaran ${orderRow.payment_method || 'Midtrans'} sebesar Rp ${Number(orderRow.total || 0).toLocaleString('id-ID')} telah berhasil diverifikasi otomatis via Midtrans.`,
           created_at: new Date().toISOString()
         });
       } catch (histErr) {
-        console.warn('[Midtrans] Gagal insert history lunas QRIS:', histErr.message);
+        console.warn('[Midtrans] Gagal insert history lunas Midtrans:', histErr.message);
       }
     }
   }

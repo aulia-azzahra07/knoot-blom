@@ -1,26 +1,29 @@
-import React, { useState, useEffect } from 'react';
+import React, { useState, useEffect, useCallback } from 'react';
 import {
-  CreditCard,
-  Truck,
   CheckCircle2,
   ShieldCheck,
-  ShoppingBag,
   ArrowLeft,
-  Check,
   Sparkles,
-  Banknote,
   Info,
-  AlertCircle,
-  QrCode
+  QrCode,
+  Building2,
+  Wallet,
+  Store,
+  RefreshCw,
+  AlertCircle
 } from 'lucide-react';
-import confetti from 'canvas-confetti';
-import { createCashOrderDirectly, getLocalExpressApiBase } from '../services/orderService';
-import { createQrisTransaction } from '../services/paymentService';
+import { createMidtransTransaction, fetchMidtransPaymentMethods } from '../services/paymentService';
 import { fetchProductsByIds } from '../services/productService';
 import { getSafeProductImage, handleProductImageError } from '../utils/productImage';
 import { supabase } from '../lib/supabase';
-import OrderTrackingStepper from '../components/OrderTrackingStepper';
 import QrisPaymentModal from '../components/QrisPaymentModal';
+
+function renderCategoryIcon(category) {
+  if (category === 'bank_transfer') return <Building2 size={16} color="#E63985" />;
+  if (category === 'ewallet') return <Wallet size={16} color="#E63985" />;
+  if (category === 'cstore') return <Store size={16} color="#E63985" />;
+  return <QrCode size={16} color="#E63985" />;
+}
 
 export default function CheckoutPage({
   cartItems,
@@ -71,16 +74,48 @@ export default function CheckoutPage({
     };
   }, [currentUser?.id, currentUser?.name, currentUser?.phone, currentUser?.address]);
 
-  // Shipping & Payment selection
-  const [shippingMethod, setShippingMethod] = useState('palembang-flat');
-  const [paymentMethod, setPaymentMethod] = useState('QRIS'); // 'QRIS' | 'COD'
-  const [isProcessing, setIsProcessing] = useState(false);
+  // Midtrans payment options state (diambil langsung dari backend Midtrans /api/midtrans-methods)
+  const [paymentGroups, setPaymentGroups] = useState([]);
+  const [paymentChannels, setPaymentChannels] = useState([]);
+  const [selectedChannelId, setSelectedChannelId] = useState('');
+  const [methodsLoading, setMethodsLoading] = useState(true);
+  const [methodsError, setMethodsError] = useState('');
+  const [isSandboxMidtrans, setIsSandboxMidtrans] = useState(true);
 
-  // Success Modal (COD) & QRIS Modal
-  const [isSuccessModalOpen, setIsSuccessModalOpen] = useState(false);
-  const [completedOrder, setCompletedOrder] = useState(null);
-  const [isQrisModalOpen, setIsQrisModalOpen] = useState(false);
-  const [qrisModalData, setQrisModalData] = useState(null);
+  const [isProcessing, setIsProcessing] = useState(false);
+  const [isPaymentModalOpen, setIsPaymentModalOpen] = useState(false);
+  const [paymentModalData, setPaymentModalData] = useState(null);
+
+  const loadMidtransMethods = useCallback(async () => {
+    setMethodsLoading(true);
+    setMethodsError('');
+    try {
+      const res = await fetchMidtransPaymentMethods();
+      const channels = Array.isArray(res?.channels) ? res.channels : [];
+      const groups = Array.isArray(res?.groups) ? res.groups : [];
+      setPaymentChannels(channels);
+      setPaymentGroups(groups);
+      setIsSandboxMidtrans(Boolean(res?.isSandbox));
+      setSelectedChannelId((prev) => {
+        if (prev && channels.some((c) => c.id === prev)) return prev;
+        return channels[0]?.id || 'qris';
+      });
+    } catch (err) {
+      console.error('[Checkout] Gagal memuat metode pembayaran Midtrans:', err);
+      setMethodsError(err?.message || 'Gagal memuat opsi pembayaran dari Midtrans.');
+    } finally {
+      setMethodsLoading(false);
+    }
+  }, []);
+
+  useEffect(() => {
+    loadMidtransMethods();
+  }, [loadMidtransMethods]);
+
+  const selectedChannel =
+    paymentChannels.find((ch) => ch.id === selectedChannelId) ||
+    paymentChannels[0] ||
+    null;
 
   // Pastikan setiap item non-custom memakai harga & gambar terbaru dari tabel `products` Supabase
   const resolvedCartItems = cartItems.map((item) => {
@@ -100,7 +135,7 @@ export default function CheckoutPage({
     0
   );
 
-  // Aturan Ongkir Baru: Minimal pembelian Rp 50.000 Gratis Ongkir, se-Palembang flat Rp 5.000
+  // Aturan Ongkir: Minimal pembelian Rp 50.000 Gratis Ongkir, se-Palembang flat Rp 5.000
   const isFreeShipping = subtotal >= 50000;
   const shippingCost = isFreeShipping ? 0 : 5000;
   const total = subtotal + shippingCost;
@@ -110,7 +145,6 @@ export default function CheckoutPage({
   const handlePlaceOrder = async (e) => {
     e.preventDefault();
 
-    // ── Validasi form ────────────────────────────────────────────────────────
     if (!fullName.trim() || !phone.trim() || !address.trim()) {
       showToast('Mohon lengkapi nama, nomor HP, dan alamat terlebih dahulu.');
       return;
@@ -119,12 +153,14 @@ export default function CheckoutPage({
       showToast('Keranjang belanja masih kosong.');
       return;
     }
+    if (!selectedChannelId) {
+      showToast('Mohon pilih metode pembayaran Midtrans terlebih dahulu.');
+      return;
+    }
 
-    // ── Cek login via Supabase Auth (bukan dari prop/localStorage) ────────────
     const { data: { user: authUser }, error: authCheckError } = await supabase.auth.getUser();
     if (authCheckError || !authUser) {
       showToast('Kamu harus login terlebih dahulu untuk membuat pesanan.');
-      // Arahkan ke halaman login jika ada handler-nya
       if (onBackToCart) onBackToCart();
       return;
     }
@@ -132,7 +168,7 @@ export default function CheckoutPage({
     try {
       setIsProcessing(true);
 
-      // ── Verifikasi harga terbaru langsung dari tabel `products` di Supabase ──
+      // Verifikasi harga terbaru langsung dari tabel `products` di Supabase
       const dbProductsMap = await fetchProductsByIds(
         resolvedCartItems
           .filter((item) => !item.isCustom)
@@ -163,171 +199,51 @@ export default function CheckoutPage({
         .filter(Boolean)
         .join(', ');
 
-      // ── CABANG 1: PEMBAYARAN QRIS (MIDTRANS GOTO) ────────────────────────
-      if (paymentMethod === 'QRIS') {
-        const qrisRes = await createQrisTransaction({
-          customerName: fullName.trim(),
-          phone: phone.trim(),
-          address: formattedAddress,
-          subtotal: verifiedSubtotal,
-          shippingCost: verifiedShippingCost,
-          total: verifiedTotal,
-          notes: orderNotes.trim(),
-          userId: authUser.id,
-          cartItems: verifiedCartItems.map((item) => ({
-            id: item.id,
-            name: item.name,
-            price: item.price,
-            quantity: item.quantity,
-            isCustom: Boolean(item.isCustom),
-            selectedColor: item.selectedColor?.name || item.selectedColor || null,
-          })),
-        });
+      const txRes = await createMidtransTransaction({
+        channelId: selectedChannelId,
+        customerName: fullName.trim(),
+        phone: phone.trim(),
+        address: formattedAddress,
+        subtotal: verifiedSubtotal,
+        shippingCost: verifiedShippingCost,
+        total: verifiedTotal,
+        notes: orderNotes.trim(),
+        userId: authUser.id,
+        cartItems: verifiedCartItems.map((item) => ({
+          id: item.id,
+          name: item.name,
+          price: item.price,
+          quantity: item.quantity,
+          isCustom: Boolean(item.isCustom),
+          selectedColor: item.selectedColor?.name || item.selectedColor || null
+        }))
+      });
 
-        const qrisOrder = {
-          id: qrisRes.orderNumber,
-          orderId: qrisRes.orderId,
-          dbId: qrisRes.orderId,
-          date: new Date().toLocaleDateString('id-ID', { day: 'numeric', month: 'short', year: 'numeric' }),
-          items: verifiedCartItems.map((item) => ({ ...item })),
-          subtotal: qrisRes.subtotal ?? verifiedSubtotal,
-          shippingCost: qrisRes.shippingCost ?? verifiedShippingCost,
-          total: qrisRes.total ?? verifiedTotal,
-          paymentMethod: 'QRIS',
-          paymentStatus: 'belum_dibayar',
-          orderStatus: 'Dirajut',
-          status: 'Dirajut',
-          payments: [
-            {
-              provider: 'midtrans',
-              transaction_id: qrisRes.transactionId,
-              payment_type: 'qris',
-              transaction_status: 'pending',
-              gross_amount: qrisRes.total ?? verifiedTotal,
-              qr_string: qrisRes.qrString,
-              qr_url: qrisRes.qrUrl,
-              expiry_time: qrisRes.expiryTime,
-            },
-          ],
-          customer: {
-            name: fullName.trim(),
-            phone: phone.trim(),
-            address: formattedAddress,
-            notes: orderNotes.trim()
-          }
-        };
-
-        try {
-          localStorage.setItem('kb_last_order', JSON.stringify({
-            orderNumber: qrisRes.orderNumber,
-            orderId: qrisRes.orderId,
-            paymentMethod: 'QRIS',
-            total: qrisOrder.total,
-            customerName: fullName.trim(),
-          }));
-        } catch (_) {}
-
-        if (onOrderSuccess) onOrderSuccess(qrisOrder);
-        setQrisModalData({
-          orderId: qrisRes.orderId,
-          orderNumber: qrisRes.orderNumber,
-          qrString: qrisRes.qrString,
-          qrUrl: qrisRes.qrUrl,
-          expiryTime: qrisRes.expiryTime,
-          total: qrisOrder.total,
-          isSandbox: Boolean(qrisRes.isSandbox),
-        });
-        setIsQrisModalOpen(true);
-        return;
-      }
-
-      // ── CABANG 2: PEMBAYARAN TUNAI (COD) ─────────────────────────────────
-      let result = null;
-      const localApiBase = getLocalExpressApiBase();
-
-      // ── Coba Backend Express API (khusus localhost / VITE_API_BASE_URL) ─
-      if (localApiBase) {
-        try {
-          const response = await fetch(`${localApiBase}/api/create-transaction`, {
-            method: 'POST',
-            headers: { 'Content-Type': 'application/json' },
-            body: JSON.stringify({
-              customerName: fullName.trim(),
-              phone: phone.trim(),
-              address: formattedAddress,
-              subtotal: verifiedSubtotal,
-              shippingCost: verifiedShippingCost,
-              total: verifiedTotal,
-              notes: orderNotes.trim(),
-              userId: authUser.id,
-              cartItems: verifiedCartItems.map((item) => ({
-                id: item.id,
-                name: item.name,
-                price: item.price,
-                quantity: item.quantity,
-                selectedColor: item.selectedColor?.name || item.selectedColor || null,
-              })),
-            }),
-          });
-
-          const json = await response.json();
-          if (response.ok && json.success) {
-            result = json;
-            console.log('[Checkout] ✅ Pesanan via backend berhasil:', json.orderNumber);
-          } else {
-            // Backend aktif tapi return error — tampilkan dan BERHENTI
-            console.error('[Checkout] Backend error:', json);
-            const serverErr = new Error(json.message || 'Gagal membuat pesanan melalui server.');
-            serverErr.isServerError = true;
-            throw serverErr;
-          }
-        } catch (backendErr) {
-          if (backendErr?.isServerError) {
-            throw backendErr;
-          }
-          // Server offline / network error -> fallback ke Supabase langsung
-          console.warn('[Checkout] Backend offline, beralih ke Supabase langsung...');
-        }
-      }
-
-      // ── Fallback: Supabase SDK langsung (jika backend offline) ───────────
-      if (!result) {
-        result = await createCashOrderDirectly({
-          customerName: fullName.trim(),
-          phone: phone.trim(),
-          address: formattedAddress,
-          subtotal: verifiedSubtotal,
-          shippingCost: verifiedShippingCost,
-          total: verifiedTotal,
-          notes: orderNotes.trim(),
-          cartItems: verifiedCartItems,
-        });
-        console.log('[Checkout] ✅ Pesanan via Supabase langsung berhasil:', result.orderNumber);
-      }
-
-      // ── Pastikan result valid — JANGAN tampilkan sukses kalau gagal ───────
-      if (!result || !result.success || !result.orderId) {
-        throw new Error('Respons tidak valid dari server. Pesanan mungkin tidak tersimpan.');
-      }
-
-      const finalSubtotal = result.subtotal ?? verifiedSubtotal;
-      const finalShippingCost = result.shippingCost ?? verifiedShippingCost;
-      const finalTotal = result.total ?? verifiedTotal;
-
-      // ── Buat objek order untuk UI ─────────────────────────────────────────
       const newOrder = {
-        id: result.orderNumber || `KB-${Date.now().toString().slice(-6)}`,
-        orderId: result.orderId,
-        dbId: result.orderId,
+        id: txRes.orderNumber,
+        orderId: txRes.orderId,
+        dbId: txRes.orderId,
         date: new Date().toLocaleDateString('id-ID', { day: 'numeric', month: 'short', year: 'numeric' }),
         items: verifiedCartItems.map((item) => ({ ...item })),
-        subtotal: finalSubtotal,
-        shippingCost: finalShippingCost,
-        total: finalTotal,
-        paymentMethod: 'COD',
+        subtotal: txRes.subtotal ?? verifiedSubtotal,
+        shippingCost: txRes.shippingCost ?? verifiedShippingCost,
+        total: txRes.total ?? verifiedTotal,
+        paymentMethod: txRes.paymentMethod || selectedChannel?.label || 'Midtrans',
         paymentStatus: 'belum_dibayar',
         orderStatus: 'Dirajut',
         status: 'Dirajut',
+        payments: [
+          {
+            provider: 'midtrans',
+            transaction_id: txRes.transactionId,
+            payment_type: txRes.channelId || selectedChannelId,
+            transaction_status: 'pending',
+            gross_amount: txRes.total ?? verifiedTotal,
+            qr_string: txRes.storedPaymentString || txRes.qrString || null,
+            qr_url: txRes.qrUrl || txRes.deeplinkUrl || null,
+            expiry_time: txRes.expiryTime
+          }
+        ],
         customer: {
           name: fullName.trim(),
           phone: phone.trim(),
@@ -338,33 +254,45 @@ export default function CheckoutPage({
 
       try {
         localStorage.setItem('kb_last_order', JSON.stringify({
-          orderNumber: result.orderNumber,
-          orderId: result.orderId,
-          paymentMethod: 'COD',
-          total: finalTotal,
-          customerName: fullName.trim(),
+          orderNumber: txRes.orderNumber,
+          orderId: txRes.orderId,
+          paymentMethod: newOrder.paymentMethod,
+          total: newOrder.total,
+          customerName: fullName.trim()
         }));
       } catch (_) {}
 
-      // Konfeti! Hanya tampil kalau benar-benar sukses
-      try { confetti({ particleCount: 80, spread: 70, origin: { y: 0.6 } }); } catch (_) {}
-
       if (onOrderSuccess) onOrderSuccess(newOrder);
-      setCompletedOrder(newOrder);
-      setIsSuccessModalOpen(true);
 
+      setPaymentModalData({
+        orderId: txRes.orderId,
+        orderNumber: txRes.orderNumber,
+        total: newOrder.total,
+        channelId: txRes.channelId || selectedChannelId,
+        channelLabel: txRes.channelLabel || selectedChannel?.label || newOrder.paymentMethod,
+        category: txRes.category || selectedChannel?.category || 'qris',
+        paymentType: txRes.paymentType || null,
+        bank: txRes.bank || null,
+        vaNumber: txRes.vaNumber || null,
+        billerCode: txRes.billerCode || null,
+        billKey: txRes.billKey || null,
+        paymentCode: txRes.paymentCode || null,
+        qrString: txRes.qrString || null,
+        qrUrl: txRes.qrUrl || null,
+        deeplinkUrl: txRes.deeplinkUrl || null,
+        simulatorUrl: txRes.simulatorUrl || 'https://simulator.sandbox.midtrans.com/',
+        simulatorLabel: txRes.simulatorLabel || 'Midtrans Payment Simulator',
+        expiryTime: txRes.expiryTime,
+        isSandbox: Boolean(txRes.isSandbox)
+      });
+      setIsPaymentModalOpen(true);
     } catch (error) {
       console.error('[Checkout] ❌ Error:', error);
-      // Tampilkan pesan error asli ke user — tidak diam-diam
-      const userMessage = error.message || 'Terjadi kesalahan saat membuat pesanan. Silakan coba lagi.';
+      const userMessage = error.message || 'Terjadi kesalahan saat membuat pesanan Midtrans. Silakan coba lagi.';
       showToast(`❌ ${userMessage}`);
     } finally {
       setIsProcessing(false);
     }
-  };
-  const copyToClipboard = (text, label) => {
-    navigator.clipboard.writeText(text);
-    showToast(`${label} berhasil disalin!`);
   };
 
   return (
@@ -375,19 +303,19 @@ export default function CheckoutPage({
           <span>Kembali ke Keranjang</span>
         </button>
         <h1 className="checkout-main-title">
-          Formulir Pemesanan & Checkout
+          Formulir Pemesanan &amp; Checkout
         </h1>
       </div>
 
       <div className="checkout-grid-layout">
-        {/* Left Column: Delivery & Payment Forms */}
+        {/* Left Column: Delivery & Midtrans Payment Forms */}
         <div className="checkout-left-col">
           <form id="checkout-form" onSubmit={handlePlaceOrder} autoComplete="off">
             {/* 1. Data Penerima */}
             <div className="checkout-card">
               <div className="card-header-iconic">
                 <div className="icon-circle">1</div>
-                <h3>Informasi Penerima & Alamat Pengiriman</h3>
+                <h3>Informasi Penerima &amp; Alamat Pengiriman</h3>
               </div>
 
               {(currentUser?.name || currentUser?.phone || currentUser?.address) && (
@@ -525,7 +453,7 @@ export default function CheckoutPage({
                     />
                     <div>
                       <strong>Pengantaran Langsung Toko Se-Palembang</strong>
-                      <p>Diantar langsung oleh tim Knot & Bloom dengan aman sampai ke alamatmu</p>
+                      <p>Diantar langsung oleh tim Knot &amp; Bloom dengan aman sampai ke alamatmu</p>
                     </div>
                   </div>
                   <span className={`shipping-price-tag ${isFreeShipping ? 'price-free-tag' : ''}`}>
@@ -533,7 +461,6 @@ export default function CheckoutPage({
                   </span>
                 </label>
 
-                {/* Info Box Ongkir Palembang */}
                 <div
                   className="shipping-promo-notice"
                   style={{
@@ -563,91 +490,121 @@ export default function CheckoutPage({
               </div>
             </div>
 
-            {/* 3. Metode Pembayaran */}
+            {/* 3. Metode Pembayaran (Langsung dari Midtrans, disesuaikan dengan UI Knot & Bloom) */}
             <div className="checkout-card">
-              <div className="card-header-iconic">
-                <div className="icon-circle">3</div>
-                <h3>Metode Pembayaran</h3>
+              <div className="card-header-iconic midtrans-card-header">
+                <div className="card-header-title-wrap">
+                  <div className="icon-circle">3</div>
+                  <h3>Metode Pembayaran</h3>
+                </div>
+                <span className="midtrans-powered-pill">
+                  <ShieldCheck size={14} />
+                  <span>Midtrans Payment{isSandboxMidtrans ? ' • Sandbox' : ''}</span>
+                </span>
               </div>
 
-              <div className="payment-methods-selector">
-                {/* Pilihan 1: QRIS Midtrans GoTo */}
-                <label
-                  className={`payment-method-option ${paymentMethod === 'QRIS' ? 'active' : ''}`}
-                  onClick={() => setPaymentMethod('QRIS')}
-                >
-                  <div className="payment-method-radio-row">
-                    <input
-                      type="radio"
-                      name="paymentMethod"
-                      value="QRIS"
-                      checked={paymentMethod === 'QRIS'}
-                      onChange={() => setPaymentMethod('QRIS')}
-                    />
-                    <div className="payment-method-icon-box qris-icon">
-                      <QrCode size={24} color="#E63985" />
-                    </div>
-                    <div className="payment-method-info">
-                      <div className="payment-method-title-row">
-                        <strong>QRIS Instan (Midtrans GoTo)</strong>
-                        <span className="payment-method-badge recommended">Instan &amp; Otomatis</span>
-                      </div>
-                      <p>
-                        Scan kode QR dengan GoPay, OVO, DANA, ShopeePay, LinkAja, atau Mobile Banking (BCA, BRI, Mandiri, BNI).
-                      </p>
-                    </div>
+              {methodsLoading ? (
+                <div className="midtrans-methods-loading">
+                  <RefreshCw size={18} className="spin-icon" color="#E63985" />
+                  <span>Mengambil opsi pembayaran langsung dari Midtrans...</span>
+                </div>
+              ) : methodsError ? (
+                <div className="midtrans-methods-error">
+                  <div className="midtrans-error-text">
+                    <AlertCircle size={18} color="#DC2626" />
+                    <span>{methodsError}</span>
                   </div>
-                </label>
+                  <button
+                    type="button"
+                    className="btn-outline-pink btn-sm"
+                    onClick={loadMidtransMethods}
+                  >
+                    <RefreshCw size={14} />
+                    <span>Muat Ulang</span>
+                  </button>
+                </div>
+              ) : (
+                <div className="midtrans-groups-stack">
+                  {paymentGroups.map((group) => {
+                    const isSingleFeatured = group.channels.length === 1;
+                    return (
+                      <div key={group.id} className="midtrans-group-block">
+                        <div className="midtrans-group-head">
+                          <div className="midtrans-group-title">
+                            {renderCategoryIcon(group.id)}
+                            <span>{group.title}</span>
+                          </div>
+                          <span className="midtrans-group-sub">{group.subtitle}</span>
+                        </div>
 
-                {/* Pilihan 2: COD */}
-                <label
-                  className={`payment-method-option ${paymentMethod === 'COD' ? 'active cod-active' : ''}`}
-                  onClick={() => setPaymentMethod('COD')}
-                >
-                  <div className="payment-method-radio-row">
-                    <input
-                      type="radio"
-                      name="paymentMethod"
-                      value="COD"
-                      checked={paymentMethod === 'COD'}
-                      onChange={() => setPaymentMethod('COD')}
-                    />
-                    <div className="payment-method-icon-box cod-icon">
-                      <Banknote size={24} color="#15803D" />
-                    </div>
-                    <div className="payment-method-info">
-                      <div className="payment-method-title-row">
-                        <strong>Bayar di Tempat (COD — Cash on Delivery)</strong>
-                        <span className="payment-method-badge cod">Tunai</span>
+                        <div className={isSingleFeatured ? 'midtrans-single-grid' : 'midtrans-channels-grid'}>
+                          {group.channels.map((ch) => {
+                            const isSelected = selectedChannelId === ch.id;
+                            return (
+                              <label
+                                key={ch.id}
+                                className={`midtrans-channel-card ${isSingleFeatured ? 'featured' : ''} ${isSelected ? 'active' : ''}`}
+                              >
+                                <input
+                                  type="radio"
+                                  name="midtransChannel"
+                                  value={ch.id}
+                                  checked={isSelected}
+                                  onChange={() => setSelectedChannelId(ch.id)}
+                                  className="midtrans-channel-radio"
+                                />
+                                <div className="midtrans-channel-row">
+                                  <span
+                                    className="midtrans-channel-chip"
+                                    style={{
+                                      backgroundColor: `${ch.accentColor || '#E63985'}15`,
+                                      color: ch.accentColor || '#E63985',
+                                      borderColor: `${ch.accentColor || '#E63985'}30`
+                                    }}
+                                  >
+                                    {ch.shortLabel}
+                                  </span>
+                                  <div className="midtrans-channel-text">
+                                    <div className="midtrans-channel-name-row">
+                                      <strong>{ch.label}</strong>
+                                      {ch.badge && isSingleFeatured && (
+                                        <span className="payment-method-badge recommended">{ch.badge}</span>
+                                      )}
+                                    </div>
+                                    {(isSingleFeatured || isSelected) && (
+                                      <p className="midtrans-channel-desc">{ch.description}</p>
+                                    )}
+                                  </div>
+                                </div>
+                              </label>
+                            );
+                          })}
+                        </div>
                       </div>
-                      <p>
-                        Siapkan uang tunai pas saat pengantar Knot &amp; Bloom tiba di depan pintumu (tanpa scan QR).
-                      </p>
-                    </div>
-                  </div>
-                </label>
-              </div>
+                    );
+                  })}
+                </div>
+              )}
 
               <div className="security-guarantee-note">
                 <ShieldCheck size={18} color="#059669" />
                 <span>
-                  {paymentMethod === 'QRIS'
-                    ? 'Pembayaran QRIS diproses aman oleh Midtrans (GoTo Financial). Status lunas terverifikasi otomatis.'
-                    : 'Transaksi COD dijamin aman 100%. Dilindungi Garansi 14 Hari Knot & Bloom.'}
+                  {selectedChannel
+                    ? `Dipilih: ${selectedChannel.label} via Midtrans. Status pembayaran diverifikasi otomatis secara real-time.`
+                    : 'Semua transaksi diproses aman dan terverifikasi otomatis melalui Midtrans.'}
                 </span>
               </div>
             </div>
           </form>
         </div>
 
-        {/* Right Column: Order Summary (Matching Mockup Screen 6) */}
+        {/* Right Column: Order Summary */}
         <div className="checkout-right-col">
           <div className="checkout-summary-card">
             <h3 className="summary-card-title">
               Ringkasan Belanja <span className="item-count-chip">({resolvedCartItems.length} item)</span>
             </h3>
 
-            {/* Compact items list */}
             <div className="checkout-items-preview">
               {resolvedCartItems.map((item, idx) => (
                 <div key={idx} className="checkout-item-row">
@@ -662,7 +619,7 @@ export default function CheckoutPage({
                   <div className="preview-info">
                     <h5 className="preview-name">{item.name}</h5>
                     {item.selectedColor && (
-                      <span className="preview-color">{item.selectedColor.name}</span>
+                      <span className="preview-color">{item.selectedColor.name || item.selectedColor}</span>
                     )}
                   </div>
                   <div className="preview-price">
@@ -674,7 +631,6 @@ export default function CheckoutPage({
 
             <div className="divider-line" />
 
-            {/* Calculations */}
             <div className="calc-rows">
               <div className="calc-row">
                 <span>Subtotal</span>
@@ -692,182 +648,45 @@ export default function CheckoutPage({
               </div>
             </div>
 
-            {/* Bayar Sekarang / Pesan Sekarang Button */}
             <button
               type="submit"
               form="checkout-form"
               className="btn-primary btn-pay-now-large"
-              disabled={isProcessing}
+              disabled={isProcessing || methodsLoading || !selectedChannelId}
             >
               <span>
                 {isProcessing
-                  ? 'Memproses Pesanan...'
-                  : paymentMethod === 'QRIS'
-                  ? 'Buat Pesanan & Tampilkan QRIS'
-                  : 'Buat Pesanan (COD — Bayar Saat Pesanan Diantar)'}
+                  ? 'Membuat Pembayaran Midtrans...'
+                  : selectedChannel
+                  ? `Bayar via ${selectedChannel.shortLabel}`
+                  : 'Bayar via Midtrans'}
               </span>
               <CheckCircle2 size={20} />
             </button>
 
             <div className="summary-footer-guarantee">
-              <span>🛡️ Garansi kepuasan & pengerjaan rapi</span>
-              <span>📦 Kemasan minim sampah & ramah lingkungan</span>
+              <span>🛡️ Pembayaran resmi terintegrasi Midtrans</span>
+              <span>📦 Kemasan minim sampah &amp; ramah lingkungan</span>
             </div>
           </div>
         </div>
       </div>
 
-      {/* Success Modal / Invoice */}
-      {isSuccessModalOpen && completedOrder && (
-        <div
-          className="modal-backdrop"
-          onClick={() => {
-            setIsSuccessModalOpen(false);
-            onBackToCart('account-replace');
-          }}
-        >
-          <div
-            className="order-success-modal fade-in"
-            style={{ position: 'relative' }}
-            onClick={(e) => e.stopPropagation()}
-          >
-            <button
-              type="button"
-              aria-label="Tutup popup"
-              onClick={() => {
-                setIsSuccessModalOpen(false);
-                onBackToCart('account-replace');
-              }}
-              style={{
-                position: 'absolute',
-                top: '12px',
-                right: '12px',
-                width: '44px',
-                height: '44px',
-                borderRadius: '50%',
-                background: '#FAF4EE',
-                color: '#484F4F',
-                display: 'inline-flex',
-                alignItems: 'center',
-                justifyContent: 'center',
-                fontSize: '18px',
-                fontWeight: 700
-              }}
-            >
-              ✕
-            </button>
-            <div className="success-badge-top">
-              <CheckCircle2 size={42} color="#059669" />
-            </div>
-
-            <h2>Pesanan Berhasil Dibuat! ♡</h2>
-            <p className="order-num-text">
-              Nomor Pesanan: <strong>#{completedOrder.id}</strong>
-            </p>
-            <p className="order-submsg">
-              Terima kasih, {completedOrder.customer.name}! Tim Knot & Bloom akan segera merajut pesananmu dengan sepenuh hati.
-            </p>
-
-            {/* Visual Tracking Stepper: Step 1 (Dirajut) */}
-            <div style={{ margin: '18px 0', textAlign: 'left' }}>
-              <OrderTrackingStepper
-                status={completedOrder.status || 'Dirajut'}
-                orderDate={completedOrder.date}
-                orderId={completedOrder.id}
-                customerAddress={completedOrder.customer?.address}
-                customerName={completedOrder.customer?.name}
-                total={completedOrder.total}
-                compact={true}
-              />
-            </div>
-
-            {/* Payment Instructions Box */}
-            <div className="payment-instruction-box">
-              <div className="instr-header">
-                <Banknote size={20} color="#10B981" />
-                <h4>Metode: COD (Bayar Tunai Saat Pesanan Diantar)</h4>
-              </div>
-
-              <div
-                className="cash-payment-info-box"
-                style={{
-                  background: '#F0FDF4',
-                  border: '1px dashed #22C55E',
-                  borderRadius: '12px',
-                  padding: '16px',
-                  margin: '14px 0',
-                  textAlign: 'center'
-                }}
-              >
-                <div
-                  style={{
-                    fontWeight: '700',
-                    color: '#15803D',
-                    marginBottom: '6px',
-                    fontSize: '15px',
-                    display: 'flex',
-                    alignItems: 'center',
-                    justifyContent: 'center',
-                    gap: '8px'
-                  }}
-                >
-                  <Banknote size={20} />
-                  <span>Siapkan Uang Tunai Pas Saat Pengantar Tiba!</span>
-                </div>
-                <p style={{ color: '#166534', fontSize: '13px', margin: 0, lineHeight: 1.5 }}>
-                  Siapkan uang tunai pas sebesar <strong>{formatRupiah(completedOrder.total)}</strong> untuk dibayarkan langsung saat pesanan diantar ke alamatmu ya!
-                </p>
-                <div
-                  style={{
-                    marginTop: '10px',
-                    fontSize: '12px',
-                    color: '#4B5563',
-                    backgroundColor: '#FFFFFF',
-                    padding: '8px 12px',
-                    borderRadius: '8px',
-                    border: '1px solid #DCFCE7'
-                  }}
-                >
-                  🌸 Pesananmu langsung masuk antrean studio dan akan kami proses secepatnya!
-                </div>
-              </div>
-
-              <div className="total-to-pay-box">
-                <span>Total yang Perlu Disiapkan (COD):</span>
-                <strong>{formatRupiah(completedOrder.total)}</strong>
-              </div>
-            </div>
-
-            <div className="modal-actions-success">
-              <button
-                className="btn-primary"
-                onClick={() => {
-                  setIsSuccessModalOpen(false);
-                  onBackToCart('account-replace');
-                }}
-              >
-                <span>Lihat Pesanan di Akun Saya</span>
-              </button>
-            </div>
-          </div>
-        </div>
-      )}
-
-      {/* QRIS Payment Modal (Midtrans GoTo) */}
+      {/* Midtrans Payment Modal (QRIS, VA Bank, E-Wallet, Gerai Retail) */}
       <QrisPaymentModal
-        isOpen={isQrisModalOpen}
-        qrisData={qrisModalData}
+        isOpen={isPaymentModalOpen}
+        qrisData={paymentModalData}
         showToast={showToast}
         onPaymentPaid={() => {
           if (onRefreshOrders) onRefreshOrders();
         }}
         onDoneNavigate={() => {
-          setIsQrisModalOpen(false);
+          setIsPaymentModalOpen(false);
           if (onRefreshOrders) onRefreshOrders();
           onBackToCart('account-replace');
         }}
         onClose={() => {
-          setIsQrisModalOpen(false);
+          setIsPaymentModalOpen(false);
           onBackToCart('account-replace');
         }}
       />

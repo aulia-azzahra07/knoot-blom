@@ -32,7 +32,6 @@ export async function fetchApiJson(path, options = {}) {
         data = { message: text || 'Respons server tidak valid.' };
       }
 
-      // Jika endpoint tidak ditemukan (mis. Vite dev tanpa backend di port 5000), coba kandidat berikutnya
       if ((response.status === 404 || response.status === 502 || response.status === 504) && i < candidates.length - 1) {
         lastError = new Error(data.message || `Server backend tidak merespons (${response.status}).`);
         continue;
@@ -60,32 +59,57 @@ export async function fetchApiJson(path, options = {}) {
     }
   }
 
-  throw lastError || new Error('Server pembayaran QRIS tidak dapat dihubungi.');
+  throw lastError || new Error('Server pembayaran Midtrans tidak dapat dihubungi.');
 }
 
 /**
- * Membuat transaksi QRIS baru melalui backend (/api/create-qris-transaction -> Midtrans Core API).
+ * Mengambil daftar opsi metode pembayaran langsung dari konfigurasi Midtrans backend (/api/midtrans-methods).
  */
-export async function createQrisTransaction(payload) {
+export async function fetchMidtransPaymentMethods() {
+  return fetchApiJson('/api/midtrans-methods', {
+    method: 'GET',
+    headers: { Accept: 'application/json' }
+  });
+}
+
+/**
+ * Membuat transaksi Midtrans sesuai channel yang dipilih (QRIS, VA Bank, E-Wallet, atau Gerai Retail).
+ */
+export async function createMidtransTransaction(payload) {
   const { data: { session } } = await supabase.auth.getSession();
   const token = session?.access_token;
 
   if (!token) {
-    throw new Error('Kamu harus login terlebih dahulu untuk membayar dengan QRIS.');
+    throw new Error('Kamu harus login terlebih dahulu untuk melakukan pembayaran via Midtrans.');
   }
 
-  return fetchApiJson('/api/create-qris-transaction', {
+  const callbackUrl = typeof window !== 'undefined' ? window.location.origin : '';
+
+  return fetchApiJson('/api/create-midtrans-transaction', {
     method: 'POST',
     headers: {
       'Content-Type': 'application/json',
       Authorization: `Bearer ${token}`
     },
-    body: JSON.stringify(payload)
+    body: JSON.stringify({
+      ...(payload || {}),
+      callbackUrl
+    })
   });
 }
 
 /**
- * Mengecek status pembayaran QRIS ke Midtrans secara real-time & menyinkronkan ke Supabase.
+ * Alias kompatibilitas untuk transaksi QRIS Midtrans.
+ */
+export async function createQrisTransaction(payload) {
+  return createMidtransTransaction({
+    channelId: 'qris',
+    ...(payload || {})
+  });
+}
+
+/**
+ * Mengecek status pembayaran ke Midtrans secara real-time & menyinkronkan ke Supabase.
  */
 export async function checkQrisPaymentStatus(orderNumber) {
   if (!orderNumber) {
@@ -95,4 +119,94 @@ export async function checkQrisPaymentStatus(orderNumber) {
     method: 'GET',
     headers: { Accept: 'application/json' }
   });
+}
+
+/**
+ * Menentukan apakah pesanan memakai pembayaran online Midtrans (bukan COD manual lama).
+ */
+export function isMidtransOrder(orderOrMethod, maybeOrder = null) {
+  const order = typeof orderOrMethod === 'object' && orderOrMethod !== null ? orderOrMethod : maybeOrder;
+  const method =
+    typeof orderOrMethod === 'string'
+      ? orderOrMethod
+      : (order?.paymentMethod || order?.payment_method || '');
+
+  const payRec =
+    (Array.isArray(order?.payments) && order.payments[0]) ||
+    (Array.isArray(order?.raw?.payments) && order.raw.payments[0]) ||
+    null;
+
+  if (payRec?.provider === 'midtrans') return true;
+  const upper = String(method || '').trim().toUpperCase();
+  if (!upper) return false;
+  return !upper.startsWith('COD');
+}
+
+/**
+ * Mengurai instruksi pembayaran Midtrans tersimpan dari kolom payments.qr_string / payments.qr_url.
+ */
+export function extractPaymentModalData(order) {
+  if (!order) return null;
+  const payRec =
+    (Array.isArray(order.payments) && order.payments[0]) ||
+    (Array.isArray(order.raw?.payments) && order.raw.payments[0]) ||
+    null;
+
+  if (!payRec) return null;
+
+  let parsed = null;
+  if (typeof payRec.qr_string === 'string' && payRec.qr_string.trim().startsWith('{')) {
+    try {
+      const obj = JSON.parse(payRec.qr_string);
+      if (obj && obj.kind === 'midtrans_instruction') {
+        parsed = obj;
+      }
+    } catch (_) {
+      parsed = null;
+    }
+  }
+
+  if (parsed) {
+    return {
+      orderId: order.dbId || order.id,
+      orderNumber: order.id,
+      total: order.total,
+      channelId: parsed.channelId || payRec.payment_type || 'qris',
+      channelLabel: parsed.channelLabel || order.paymentMethod || 'Midtrans',
+      category: parsed.category || 'qris',
+      paymentType: parsed.paymentType || payRec.payment_type || 'qris',
+      bank: parsed.bank || null,
+      vaNumber: parsed.vaNumber || null,
+      billerCode: parsed.billerCode || null,
+      billKey: parsed.billKey || null,
+      paymentCode: parsed.paymentCode || null,
+      qrString: parsed.qrString || null,
+      qrUrl: parsed.qrUrl || payRec.qr_url || null,
+      deeplinkUrl: parsed.deeplinkUrl || null,
+      simulatorUrl: parsed.simulatorUrl || 'https://simulator.sandbox.midtrans.com/',
+      simulatorLabel: parsed.simulatorLabel || 'Midtrans Payment Simulator',
+      expiryTime: parsed.expiryTime || payRec.expiry_time || null,
+      isSandbox: parsed.isSandbox !== undefined ? Boolean(parsed.isSandbox) : String(payRec.qr_url || '').includes('sandbox')
+    };
+  }
+
+  if (payRec.qr_string || payRec.qr_url) {
+    return {
+      orderId: order.dbId || order.id,
+      orderNumber: order.id,
+      total: order.total,
+      channelId: payRec.payment_type || 'qris',
+      channelLabel: order.paymentMethod || 'QRIS Instan',
+      category: 'qris',
+      paymentType: payRec.payment_type || 'qris',
+      qrString: payRec.qr_string || null,
+      qrUrl: payRec.qr_url || null,
+      simulatorUrl: 'https://simulator.sandbox.midtrans.com/qris/index',
+      simulatorLabel: 'Midtrans QRIS Simulator',
+      expiryTime: payRec.expiry_time || null,
+      isSandbox: String(payRec.qr_url || '').includes('sandbox')
+    };
+  }
+
+  return null;
 }

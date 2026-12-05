@@ -471,7 +471,27 @@ app.post("/api/create-transaction", async (req, res) => {
     }
 });
 
-// Pembayaran QRIS via Midtrans Core API (GoTo) — berbagi handler dengan /api/*.js
+// Pembayaran Midtrans Core API — berbagi handler dengan /api/*.js
+app.get("/api/midtrans-methods", async (req, res) => {
+    try {
+        const { default: handler } = await import("../api/midtrans-methods.js");
+        return handler(req, res);
+    } catch (err) {
+        console.error("Midtrans Methods Route Error:", err);
+        res.status(500).json({ success: false, message: err.message });
+    }
+});
+
+app.post("/api/create-midtrans-transaction", async (req, res) => {
+    try {
+        const { default: handler } = await import("../api/create-midtrans-transaction.js");
+        return handler(req, res);
+    } catch (err) {
+        console.error("Create Midtrans Transaction Error:", err);
+        res.status(500).json({ success: false, message: err.message });
+    }
+});
+
 app.post("/api/create-qris-transaction", async (req, res) => {
     try {
         const { default: handler } = await import("../api/create-qris-transaction.js");
