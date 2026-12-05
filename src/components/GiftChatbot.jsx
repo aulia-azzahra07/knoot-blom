@@ -168,7 +168,7 @@ export default function GiftChatbot({
     // 10. Pengiriman & Pembayaran
     } else if (q.includes('ongkir') || q.includes('kirim') || q.includes('bayar') || q.includes('qris') || q.includes('midtrans') || q.includes('cod')) {
       replyText =
-        'Pembayaran di Knot & Bloom terintegrasi langsung dengan **Midtrans** 💳 (QRIS Instan, GoPay, ShopeePay, Virtual Account BCA/BNI/BRI/Mandiri/Permata/CIMB/BSI, dan Indomaret/Alfamart) dengan verifikasi otomatis!\n\nPengantaran langsung se-Palembang flat **Rp 5.000** dan **GRATIS ONGKIR** untuk belanja minimal **Rp 50.000**! ✨';
+        'Pembayaran di Knot & Bloom sudah terintegrasi **Midtrans** 💳 (**QRIS Instan**, **GoPay**, & **ShopeePay** terverifikasi otomatis) serta tersedia **COD (Bayar di Tempat)** saat pesanan diantar!\n\nPengantaran langsung se-Palembang flat **Rp 5.000** dan **GRATIS ONGKIR** untuk belanja minimal **Rp 50.000**! ✨';
       matchedProducts = products.slice(0, 2);
 
     // 11. Salam / Greeting
