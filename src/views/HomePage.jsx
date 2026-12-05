@@ -27,7 +27,19 @@ export default function HomePage({
     return top;
   })();
 
-  const latestReview = Array.isArray(reviews) && reviews.length > 0 ? reviews[0] : null;
+  const reviewList = Array.isArray(reviews) ? reviews : [];
+  const reviewCount = reviewList.length;
+  const avgRating =
+    reviewCount > 0
+      ? (
+          reviewList.reduce((sum, r) => sum + (Number(r.rating) || 0), 0) /
+          reviewCount
+        ).toFixed(1)
+      : null;
+  const totalSold = Array.isArray(products)
+    ? products.reduce((sum, p) => sum + (Number(p.soldCount) || 0), 0)
+    : 0;
+  const displayedReviews = reviewList.slice(0, 2);
 
   const getCategoryIcon = (iconName) => {
     switch (iconName) {
@@ -78,15 +90,15 @@ export default function HomePage({
               </button>
             </div>
 
-            {/* Quick Micro Badges */}
+            {/* Quick Micro Badges (Real dari database Supabase) */}
             <div className="hero-stats-row">
               <div className="hero-stat">
-                <strong>4.9 ★</strong>
-                <span>Ulasan Pembeli</span>
+                <strong>{avgRating ? `${avgRating} ★` : 'Baru'}</strong>
+                <span>{reviewCount > 0 ? `${reviewCount} Ulasan Pembeli` : 'Ulasan Pembeli'}</span>
               </div>
               <div className="stat-divider" />
               <div className="hero-stat">
-                <strong>1.000+</strong>
+                <strong>{totalSold.toLocaleString('id-ID')}</strong>
                 <span>Karya Terjual</span>
               </div>
               <div className="stat-divider" />
@@ -225,35 +237,39 @@ export default function HomePage({
               <span className="story-eyebrow">Apa Kata Mereka</span>
               <h3 className="story-title">Testimoni</h3>
             </div>
-            {latestReview ? (
-              <div className="testi-content">
-                <div className="testi-stars">
-                  {[...Array(5)].map((_, i) => (
-                    <Star
-                      key={i}
-                      size={18}
-                      fill={i < (Number(latestReview.rating) || 0) ? '#FFB703' : 'none'}
-                      color="#FFB703"
-                      strokeWidth={i < (Number(latestReview.rating) || 0) ? 0 : 1.5}
-                    />
-                  ))}
-                </div>
-                <blockquote className="testi-quote">
-                  "{latestReview.comment}"
-                </blockquote>
-                <div className="testi-author-row">
-                  <div className="testi-avatar icon-avatar-circle" style={{ display: 'flex', alignItems: 'center', justifyContent: 'center', background: '#FFE4EE' }}>
-                    <User size={20} color="#E63985" />
-                  </div>
-                  <div>
-                    <div className="testi-name">
-                      <strong>{latestReview.customer_name || 'Pelanggan'}</strong>
+            {displayedReviews.length > 0 ? (
+              <div className="testi-list-stack">
+                {displayedReviews.map((rev) => (
+                  <div key={rev.id} className="testi-content testi-item-card">
+                    <div className="testi-stars">
+                      {[...Array(5)].map((_, i) => (
+                        <Star
+                          key={i}
+                          size={16}
+                          fill={i < (Number(rev.rating) || 0) ? '#FFB703' : 'none'}
+                          color="#FFB703"
+                          strokeWidth={i < (Number(rev.rating) || 0) ? 0 : 1.5}
+                        />
+                      ))}
                     </div>
-                    {latestReview.product_name && (
-                      <span className="testi-prod-name">Membeli: {latestReview.product_name}</span>
-                    )}
+                    <blockquote className="testi-quote">
+                      "{rev.comment}"
+                    </blockquote>
+                    <div className="testi-author-row">
+                      <div className="testi-avatar icon-avatar-circle" style={{ display: 'flex', alignItems: 'center', justifyContent: 'center', background: '#FFE4EE' }}>
+                        <User size={18} color="#E63985" />
+                      </div>
+                      <div>
+                        <div className="testi-name">
+                          <strong>{rev.customer_name || 'Pelanggan'}</strong>
+                        </div>
+                        {rev.product_name && (
+                          <span className="testi-prod-name">Membeli: {rev.product_name}</span>
+                        )}
+                      </div>
+                    </div>
                   </div>
-                </div>
+                ))}
               </div>
             ) : (
               <div className="testi-content" style={{ padding: '24px 0', textAlign: 'center', color: '#888' }}>

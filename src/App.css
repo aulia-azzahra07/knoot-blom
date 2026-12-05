@@ -702,40 +702,58 @@
   background-color: var(--color-card);
   border-radius: var(--radius-xl);
   border: 1px solid var(--color-border);
-  padding: 32px;
+  padding: 28px 30px;
   display: flex;
   flex-direction: column;
-  justify-content: space-between;
+  justify-content: flex-start;
+  gap: 14px;
   box-shadow: var(--shadow-sm);
+}
+
+.testi-list-stack {
+  display: flex;
+  flex-direction: column;
+  gap: 16px;
+}
+
+.testi-item-card {
+  padding-top: 14px;
+  border-top: 1px dashed rgba(255, 134, 193, 0.35);
+}
+
+.testi-item-card:first-child {
+  padding-top: 0;
+  border-top: none;
 }
 
 .testi-stars {
   display: flex;
   gap: 3px;
-  margin-bottom: 14px;
+  margin-bottom: 8px;
 }
 
 .testi-quote {
-  font-size: 1.05rem;
+  font-size: 0.94rem;
   color: var(--color-text);
   font-style: italic;
-  line-height: 1.6;
-  margin-bottom: 24px;
+  line-height: 1.5;
+  margin-bottom: 12px;
   font-family: var(--font-heading);
 }
 
 .testi-author-row {
   display: flex;
   align-items: center;
-  gap: 14px;
+  gap: 12px;
 }
 
 .testi-avatar {
-  width: 48px;
-  height: 48px;
+  width: 40px;
+  height: 40px;
   border-radius: 50%;
   object-fit: cover;
   border: 2px solid var(--color-pink);
+  flex-shrink: 0;
 }
 
 .testi-name {
