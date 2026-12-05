@@ -44,12 +44,12 @@ export default function Navbar({
   const isAdminUser = currentUser?.role === 'admin';
 
   const navLinks = [
-    { id: 'home', label: 'Home' },
-    { id: 'shop', label: 'Shop' },
+    { id: 'home', label: 'Beranda' },
+    { id: 'shop', label: 'Belanja' },
     ...(!isAdminUser
       ? [{ id: 'account', label: 'Lacak Pesanan', badge: currentUser ? pendingOrdersCount : 0 }]
       : []),
-    { id: 'about', label: 'About' }
+    { id: 'about', label: 'Tentang Kami' }
   ];
 
   const handleNavClick = (viewId) => {

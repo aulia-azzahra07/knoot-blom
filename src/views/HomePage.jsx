@@ -66,7 +66,7 @@ export default function HomePage({
                 className="btn-primary btn-hero"
                 onClick={() => onNavigate('shop')}
               >
-                <span>Shop Now</span>
+                <span>Belanja Sekarang</span>
                 <ArrowRight size={18} />
               </button>
               <button
