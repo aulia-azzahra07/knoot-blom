@@ -279,6 +279,7 @@ export default function CheckoutPage({
         paymentCode: txRes.paymentCode || null,
         qrString: txRes.qrString || null,
         qrUrl: txRes.qrUrl || null,
+        qrDirectUrl: txRes.qrDirectUrl || null,
         deeplinkUrl: txRes.deeplinkUrl || null,
         simulatorUrl: txRes.simulatorUrl || 'https://simulator.sandbox.midtrans.com/',
         simulatorLabel: txRes.simulatorLabel || 'Midtrans Payment Simulator',

@@ -299,10 +299,8 @@ export function buildMidtransChargePayload(
 
 export function extractMidtransInstruction(channel, chargeData, { isProduction }) {
   const actions = Array.isArray(chargeData.actions) ? chargeData.actions : [];
-  const qrAction =
-    actions.find((a) => a.name === 'generate-qr-code-v2') ||
-    actions.find((a) => a.name === 'generate-qr-code') ||
-    null;
+  const qrV2Action = actions.find((a) => a.name === 'generate-qr-code-v2') || null;
+  const qrV1Action = actions.find((a) => a.name === 'generate-qr-code') || null;
   const deeplinkAction = actions.find((a) => a.name === 'deeplink-redirect') || null;
 
   const vaEntry = Array.isArray(chargeData.va_numbers) ? chargeData.va_numbers[0] : null;
@@ -313,7 +311,8 @@ export function extractMidtransInstruction(channel, chargeData, { isProduction }
   const billKey = chargeData.bill_key || null;
   const paymentCode = chargeData.payment_code || null;
 
-  const qrUrl = qrAction?.url || null;
+  const qrUrl = qrV2Action?.url || qrV1Action?.url || null;
+  const qrDirectUrl = qrV1Action?.url || null;
   const qrString = chargeData.qr_string || null;
   const deeplinkUrl = deeplinkAction?.url || null;
   const expiryTime = normalizeMidtransExpiry(chargeData.expiry_time, channel.expiryMinutes);
@@ -330,6 +329,7 @@ export function extractMidtransInstruction(channel, chargeData, { isProduction }
     paymentCode,
     qrString,
     qrUrl,
+    qrDirectUrl,
     deeplinkUrl,
     simulatorUrl: channel.simulatorPath ? `${SIMULATOR_ORIGIN}${channel.simulatorPath}` : SIMULATOR_ORIGIN,
     simulatorLabel: channel.simulatorLabel || 'Midtrans Payment Simulator',

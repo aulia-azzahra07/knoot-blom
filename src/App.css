@@ -4850,7 +4850,8 @@
   display: flex;
   align-items: center;
   justify-content: center;
-  padding: 20px;
+  padding: 16px;
+  overflow-y: auto;
   animation: fadeIn 0.2s ease;
 }
 
@@ -10686,9 +10687,10 @@
   max-width: 440px;
   width: 100%;
   text-align: center;
-  padding: 26px 22px 22px;
+  padding: 20px 20px 18px;
   max-height: 92vh;
   overflow-y: auto;
+  margin: auto;
 }
 
 .qris-modal-close-btn {
@@ -10752,10 +10754,10 @@
   color: #BE185D;
   border: 1px solid #FFD6E8;
   border-radius: 999px;
-  padding: 6px 14px;
-  font-size: 0.82rem;
+  padding: 5px 14px;
+  font-size: 0.8rem;
   font-weight: 600;
-  margin-bottom: 14px;
+  margin-bottom: 10px;
 }
 
 .qris-countdown-bar.expired {
@@ -10768,18 +10770,20 @@
   background: #FFFFFF;
   border: 2px dashed #FFB6D9;
   border-radius: 18px;
-  padding: 16px;
+  padding: 12px;
   display: flex;
   flex-direction: column;
   align-items: center;
-  gap: 10px;
-  margin-bottom: 16px;
+  gap: 8px;
+  margin-bottom: 12px;
 }
 
 .qris-code-img {
-  width: 228px;
+  max-height: 225px;
+  width: auto;
   max-width: 100%;
   height: auto;
+  object-fit: contain;
   border-radius: 10px;
   display: block;
 }

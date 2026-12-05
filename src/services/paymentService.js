@@ -182,6 +182,7 @@ export function extractPaymentModalData(order) {
       paymentCode: parsed.paymentCode || null,
       qrString: parsed.qrString || null,
       qrUrl: parsed.qrUrl || payRec.qr_url || null,
+      qrDirectUrl: parsed.qrDirectUrl || null,
       deeplinkUrl: parsed.deeplinkUrl || null,
       simulatorUrl: parsed.simulatorUrl || 'https://simulator.sandbox.midtrans.com/',
       simulatorLabel: parsed.simulatorLabel || 'Midtrans Payment Simulator',

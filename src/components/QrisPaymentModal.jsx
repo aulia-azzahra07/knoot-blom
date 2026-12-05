@@ -1,4 +1,5 @@
 import React, { useEffect, useState, useCallback, useRef } from 'react';
+import { createPortal } from 'react-dom';
 import QRCode from 'qrcode';
 import confetti from 'canvas-confetti';
 import {
@@ -33,6 +34,7 @@ export default function QrisPaymentModal({
   showToast
 }) {
   const [qrDataUrl, setQrDataUrl] = useState('');
+  const [qrUrlFailed, setQrUrlFailed] = useState(false);
   const [checking, setChecking] = useState(false);
   const [paymentState, setPaymentState] = useState('pending'); // 'pending' | 'paid' | 'expired' | 'failed'
   const [remainingSeconds, setRemainingSeconds] = useState(null);
@@ -46,12 +48,13 @@ export default function QrisPaymentModal({
   const isRetailStore = Boolean(qrisData?.paymentCode);
   const hasQrCode = Boolean(qrisData?.qrString || qrisData?.qrUrl);
 
-  // Generate PNG QR Code dari qr_string Midtrans jika ada
+  // Prioritaskan URL gambar QR resmi langsung dari Midtrans; generate fallback lokal hanya jika URL belum tersedia/gagal
   useEffect(() => {
     let active = true;
     hasNotifiedPaidRef.current = false;
     setPaymentState('pending');
     setQrDataUrl('');
+    setQrUrlFailed(false);
 
     if (!isOpen || !qrisData) return;
 
@@ -67,11 +70,7 @@ export default function QrisPaymentModal({
         .then((url) => {
           if (active) setQrDataUrl(url);
         })
-        .catch(() => {
-          if (active && qrisData.qrUrl) setQrDataUrl(qrisData.qrUrl);
-        });
-    } else if (qrisData.qrUrl) {
-      setQrDataUrl(qrisData.qrUrl);
+        .catch(() => {});
     }
 
     return () => {
@@ -167,7 +166,9 @@ export default function QrisPaymentModal({
     return `${String(mins).padStart(2, '0')}:${String(rem).padStart(2, '0')}`;
   };
 
-  const displayQrSrc = qrDataUrl || qrisData.qrUrl || '';
+  const displayQrSrc = !qrUrlFailed && qrisData.qrUrl
+    ? qrisData.qrUrl
+    : (qrisData.qrDirectUrl || qrDataUrl || qrisData.qrUrl || '');
 
   const headlineTitle = isVirtualAccount
     ? `Transfer ke ${channelLabel}`
@@ -183,6 +184,7 @@ export default function QrisPaymentModal({
     qrisData.vaNumber ||
     qrisData.billKey ||
     qrisData.paymentCode ||
+    qrisData.qrDirectUrl ||
     qrisData.qrUrl ||
     qrisData.qrString ||
     '';
@@ -197,7 +199,7 @@ export default function QrisPaymentModal({
     ? 'Salin URL QR Simulator'
     : 'Salin QR String';
 
-  return (
+  return createPortal(
     <div
       className="modal-backdrop"
       onClick={() => {
@@ -413,6 +415,11 @@ export default function QrisPaymentModal({
                     src={displayQrSrc}
                     alt={`QR Code ${channelLabel} ${qrisData.orderNumber}`}
                     className="qris-code-img"
+                    onError={() => {
+                      if (!qrUrlFailed && qrisData.qrUrl) {
+                        setQrUrlFailed(true);
+                      }
+                    }}
                   />
                 ) : (
                   <div className="qris-code-fallback">
@@ -523,6 +530,7 @@ export default function QrisPaymentModal({
           </>
         )}
       </div>
-    </div>
+    </div>,
+    document.body
   );
 }
