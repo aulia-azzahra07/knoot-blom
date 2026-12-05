@@ -14,7 +14,6 @@ export default function CustomOrderModal({ isOpen, onClose, onAddToCart, showToa
   const productOptions = [
     { id: 'keychain', name: 'Gantungan Kunci Tulip / Bunga', basePrice: 25000 },
     { id: 'bag', name: 'Mini Crochet Bag Custom', basePrice: 95000 },
-    { id: 'amigurumi', name: 'Boneka Amigurumi Kustom', basePrice: 65000 },
     { id: 'pouch', name: 'Pouch Serut Buah / Bunga', basePrice: 50000 }
   ];
 

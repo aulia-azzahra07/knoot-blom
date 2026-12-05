@@ -17,7 +17,10 @@ export default function ShopPage({
   const PRICE_STEP = 5000;
 
   const [selectedCategory, setSelectedCategory] = useState(
-    initialCategory && initialCategory !== 'diy-kit' && initialCategory !== 'alat-benang'
+    initialCategory &&
+      initialCategory !== 'diy-kit' &&
+      initialCategory !== 'alat-benang' &&
+      initialCategory !== 'amigurumi'
       ? initialCategory
       : 'all'
   );
@@ -31,7 +34,6 @@ export default function ShopPage({
   // Filter categories list
   const categoryFilters = [
     { id: 'all', label: 'Semua Kategori' },
-    { id: 'amigurumi', label: 'Amigurumi' },
     { id: 'tas-rajut', label: 'Tas Rajut' },
     { id: 'aksesoris', label: 'Aksesoris' },
   ];

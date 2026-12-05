@@ -52,6 +52,7 @@ const isRemovedLegacyItem = (item) => {
     id.startsWith('custom-kit-') ||
     cat === 'diy-kit' ||
     cat === 'diykit' ||
+    cat === 'amigurumi' ||
     slug.includes('diy-kit') ||
     slug.includes('diy-crochet') ||
     name.includes('diy kit') ||
@@ -136,7 +137,10 @@ export default function App() {
 
   const navigateTo = (viewId, { categoryId = null, product = null, orderId = null, replace = false } = {}) => {
     const safeView = viewId === 'diy-kit' ? 'shop' : viewId;
-    const safeCategory = categoryId === 'diy-kit' || categoryId === 'alat-benang' ? 'all' : categoryId;
+    const safeCategory =
+      categoryId === 'diy-kit' || categoryId === 'alat-benang' || categoryId === 'amigurumi'
+        ? 'all'
+        : categoryId;
     if (safeCategory && safeCategory !== 'all') {
       setSelectedCategory(safeCategory);
     }

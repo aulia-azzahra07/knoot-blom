@@ -78,7 +78,6 @@ export default function Footer({ setCurrentView }) {
               <ul className="footer-links">
                 <li><button onClick={() => handleNavClick('shop')}>Tulip Keychain</button></li>
                 <li><button onClick={() => handleNavClick('shop')}>Mini Crochet Bag</button></li>
-                <li><button onClick={() => handleNavClick('shop')}>Boneka Amigurumi</button></li>
                 <li><button onClick={() => handleNavClick('shop')}>Pouch Stroberi Serut</button></li>
                 <li><button onClick={() => handleNavClick('shop')}>Buket Wisuda Rajut</button></li>
               </ul>

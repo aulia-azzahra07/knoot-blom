@@ -48,6 +48,7 @@ const isDiscontinuedCategoryItem = (item) => {
   return (
     cat === 'diy-kit' ||
     cat === 'diykit' ||
+    cat === 'amigurumi' ||
     slug.includes('diy-kit') ||
     slug.includes('diy-crochet') ||
     name.includes('diy kit') ||
