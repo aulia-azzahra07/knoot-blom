@@ -1,4 +1,5 @@
 import { supabase } from "../lib/supabase";
+import { fetchApiJson } from "./paymentService";
 
 const LEGACY_AUTH_KEYS = [
   "kb_role",
@@ -113,17 +114,53 @@ export const loginUser = async (email, password) => {
 };
 
 /**
- * Daftar akun customer baru via Supabase Auth.
+ * Daftar akun customer baru langsung aktif tanpa verifikasi email melalui endpoint /api/register,
+ * lalu otomatis login. Fallback ke client signUp jika endpoint backend tidak tersedia.
  */
 export const registerUser = async (email, password, fullName, phone, address) => {
+  const cleanEmail = email.trim().toLowerCase();
+  const cleanPassword = password.trim();
+  const cleanName = fullName.trim();
+  const cleanPhone = String(phone || "").trim();
+  const cleanAddress = String(address || "").trim();
+
+  try {
+    await fetchApiJson("/api/register", {
+      method: "POST",
+      headers: { "Content-Type": "application/json" },
+      body: JSON.stringify({
+        email: cleanEmail,
+        password: cleanPassword,
+        fullName: cleanName,
+        phone: cleanPhone,
+        address: cleanAddress,
+      }),
+    });
+
+    const userProfile = await loginUser(cleanEmail, cleanPassword);
+    return {
+      user: userProfile,
+      userProfile,
+      needsConfirmation: false,
+      email: cleanEmail,
+      name: cleanName,
+    };
+  } catch (apiErr) {
+    // Error validasi / email sudah terdaftar langsung ditampilkan ke user
+    if (apiErr?.status >= 400 && apiErr?.status < 500 && apiErr.status !== 404) {
+      throw apiErr;
+    }
+    console.warn("[Auth] Fallback ke Supabase client signUp:", apiErr?.message);
+  }
+
   const { data, error } = await supabase.auth.signUp({
-    email: email.trim(),
-    password: password.trim(),
+    email: cleanEmail,
+    password: cleanPassword,
     options: {
       data: {
-        full_name: fullName.trim(),
-        phone: phone.trim(),
-        address: address.trim(),
+        full_name: cleanName,
+        phone: cleanPhone,
+        address: cleanAddress,
       },
     },
   });
@@ -133,15 +170,18 @@ export const registerUser = async (email, password, fullName, phone, address) =>
     throw new Error(translateAuthError(error.message));
   }
 
-  // Supabase mungkin mengirim email konfirmasi — user ada tapi belum dikonfirmasi
   const user = data.user;
-  const needsConfirmation = !data.session; // Jika tidak ada session, berarti perlu konfirmasi email
+  const needsConfirmation = !data.session;
+  const userProfile = data.session
+    ? await resolveUserProfileFromSession(data.session)
+    : null;
 
   return {
     user,
+    userProfile,
     needsConfirmation,
-    email: email.trim(),
-    name: fullName.trim(),
+    email: cleanEmail,
+    name: cleanName,
   };
 };
 

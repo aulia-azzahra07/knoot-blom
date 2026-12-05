@@ -524,6 +524,17 @@ app.post("/api/chat", async (req, res) => {
     }
 });
 
+// Daftar akun customer instan tanpa verifikasi email — berbagi handler dengan /api/register.js
+app.post("/api/register", async (req, res) => {
+    try {
+        const { default: handler } = await import("../api/register.js");
+        return handler(req, res);
+    } catch (err) {
+        console.error("Register API Route Error:", err);
+        res.status(500).json({ success: false, message: err.message });
+    }
+});
+
 // Ambil seluruh daftar pesanan (untuk Admin Portal)
 app.get("/api/orders", async (req, res) => {
     try {

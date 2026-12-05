@@ -84,8 +84,8 @@ export default function LoginPage({ onLoginSuccess, onNavigate, showToast }) {
         setEmail(''); setPassword(''); setConfirmPassword('');
         setFullName(''); setPhone(''); setAddress('');
       } else {
-        // Langsung login (email confirm dinonaktifkan di Supabase)
-        const userProfile = {
+        // Langsung login tanpa perlu verifikasi email
+        const userProfile = result.userProfile || {
           id: result.user.id,
           email: result.email,
           name: result.name,
@@ -94,7 +94,7 @@ export default function LoginPage({ onLoginSuccess, onNavigate, showToast }) {
           role: 'customer',
           avatar: 'https://images.unsplash.com/photo-1534528741775-53994a69daeb?auto=format&fit=crop&w=150&q=80'
         };
-        showToast(`🎉 Selamat datang di Knot & Bloom, ${result.name}!`);
+        showToast(`🎉 Pendaftaran berhasil! Selamat datang di Knot & Bloom, ${result.name}!`);
         if (onLoginSuccess) onLoginSuccess(userProfile);
       }
     } catch (err) {

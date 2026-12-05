@@ -39,7 +39,9 @@ export async function fetchApiJson(path, options = {}) {
       }
 
       if (!response.ok || data.success === false) {
-        throw new Error(data.message || `Permintaan gagal (${response.status}).`);
+        const apiError = new Error(data.message || `Permintaan gagal (${response.status}).`);
+        apiError.status = response.status;
+        throw apiError;
       }
 
       return data;
