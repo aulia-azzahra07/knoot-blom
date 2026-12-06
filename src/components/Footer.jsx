@@ -97,7 +97,7 @@ export default function Footer({ setCurrentView }) {
                 <div className="footer-feature-item">
                   <RefreshCw size={18} className="feat-icon" />
                   <div>
-                    <strong>Garansi 14 Hari</strong>
+                    <strong>Garansi 5 Hari</strong>
                     <span>Jaminan ganti atau rajut ulang</span>
                   </div>
                 </div>

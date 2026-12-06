@@ -175,7 +175,7 @@ export default function OrderTrackingStepper({
         isQrisOrder
           ? `Pembayaran via ${payLabel} (Midtrans) telah lunas`
           : 'Pembayaran tunai (COD) telah dibayar lunas',
-        'Garansi kerapian rajutan 14 hari Knot & Bloom aktif',
+        'Garansi kerapian rajutan 5 hari Knot & Bloom aktif',
         'Kamu bisa membagikan pengalamanmu lewat ulasan produk'
       ],
       artisanNote:

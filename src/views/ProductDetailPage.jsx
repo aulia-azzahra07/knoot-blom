@@ -492,9 +492,9 @@ export default function ProductDetailPage({
                 </div>
 
                 <div className="spec-info-box">
-                  <h4>🛡️ Garansi 14 Hari Knitty Craft:</h4>
+                  <h4>🛡️ Garansi 5 Hari Knot &amp; Bloom:</h4>
                   <ul>
-                    <li>Garansi kerapian jahitan dan pengait gantungan selama 14 hari setelah barang diterima.</li>
+                    <li>Garansi kerapian jahitan dan pengait gantungan selama 5 hari setelah barang diterima.</li>
                     <li>Jika ada jahitan terlepas atau kerusakan produksi, kami ganti baru atau rajut ulang gratis.</li>
                     <li>Sertakan video unboxing untuk klaim cepat via WhatsApp.</li>
                   </ul>

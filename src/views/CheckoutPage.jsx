@@ -786,7 +786,7 @@ export default function CheckoutPage({
                 <ShieldCheck size={18} color="#059669" />
                 <span>
                   {isCodSelected
-                    ? 'Transaksi COD dijamin aman 100%. Dilindungi Garansi 14 Hari Knot & Bloom.'
+                    ? 'Transaksi COD dijamin aman 100%. Dilindungi Garansi 5 Hari Knot & Bloom.'
                     : 'Pembayaran online (QRIS, GoPay, ShopeePay) diproses aman oleh Midtrans dengan verifikasi otomatis.'}
                 </span>
               </div>

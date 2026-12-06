@@ -41,7 +41,7 @@ export const PROPOSAL_DATA = {
     'Rajutan orisinal, rapi, dan konsisten di setiap helai benang.',
     'Menyediakan kemudahan personalisasi warna, inisial nama, dan model sesuai selera pelanggan.',
     'Menawarkan harga wajar, terjangkau untuk pelajar & mahasiswa, dengan kualitas kriya premium.',
-    'Membangun hubungan jangka panjang lewat pelayanan ramah, garansi 14 hari, dan komunitas penggemar rajut.',
+    'Membangun hubungan jangka panjang lewat pelayanan ramah, garansi 5 hari, dan komunitas penggemar rajut.',
     'Menggunakan bahan dan kemasan ramah lingkungan (minim plastik) serta menghormati hak cipta desain.'
   ],
   values: [
@@ -61,7 +61,7 @@ export const PROPOSAL_DATA = {
       icon: 'ShieldCheck'
     },
     {
-      title: 'Garansi 14 Hari',
+      title: 'Garansi 5 Hari',
       desc: 'Jaminan kepuasan pelanggan: jika ada jahitan yang rusak atau tidak sesuai, kami rajutkan ulang dengan senang hati.',
       icon: 'BadgeCheck'
     }
@@ -74,6 +74,6 @@ export const PROPOSAL_DATA = {
     { step: 5, title: 'Quality Control', desc: 'Daftar periksa kerapian jahitan, kekuatan ring gantungan & resleting.' },
     { step: 6, title: 'Kemasan Estetik', desc: 'Dikemas rapi dalam paperbag/kotak kado dengan pita dan kartu ucapan gratis.' },
     { step: 7, title: 'Pengiriman Cepat', desc: 'Ekspedisi ke seluruh Indonesia atau opsi pick-up langsung di Palembang.' },
-    { step: 8, title: 'Purna Jual', desc: 'Dukungan customer care, garansi 14 hari, kartu panduan perawatan rajut.' }
+    { step: 8, title: 'Purna Jual', desc: 'Dukungan customer care, garansi 5 hari, kartu panduan perawatan rajut.' }
   ]
 };

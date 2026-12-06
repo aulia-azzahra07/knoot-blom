@@ -103,7 +103,7 @@ export default function HomePage({
               </div>
               <div className="stat-divider" />
               <div className="hero-stat">
-                <strong>14 Hari</strong>
+                <strong>5 Hari</strong>
                 <span>Garansi Rajut</span>
               </div>
             </div>
