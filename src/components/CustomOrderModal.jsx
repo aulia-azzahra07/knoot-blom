@@ -1,20 +1,46 @@
 import React, { useState } from 'react';
-import { X, Sparkles, Check, Heart, Palette, Type, Upload } from 'lucide-react';
+import { createPortal } from 'react-dom';
+import { X, Sparkles, Check, Heart, Type } from 'lucide-react';
 
 export default function CustomOrderModal({ isOpen, onClose, onAddToCart, showToast }) {
-  if (!isOpen) return null;
-
-  const [productType, setProductType] = useState('keychain');
+  const [productType, setProductType] = useState('keychain-bunga');
   const [selectedColor1, setSelectedColor1] = useState('#FF86C1');
   const [selectedColor2, setSelectedColor2] = useState('#FEDEA4');
   const [initialText, setInitialText] = useState('');
   const [customNote, setCustomNote] = useState('');
   const [giftBox, setGiftBox] = useState(false);
 
+  if (!isOpen) return null;
+
   const productOptions = [
-    { id: 'keychain', name: 'Gantungan Kunci Tulip / Bunga', basePrice: 25000 },
-    { id: 'bag', name: 'Mini Crochet Bag Custom', basePrice: 95000 },
-    { id: 'pouch', name: 'Pouch Serut Buah / Bunga', basePrice: 50000 }
+    {
+      id: 'keychain-bunga',
+      name: 'Gantungan Kunci Bunga',
+      basePrice: 20000,
+      category: 'aksesoris',
+      image: 'https://mzysiaxuxedpqvqjvtgc.supabase.co/storage/v1/object/public/product-images/keychain-bunga.png'
+    },
+    {
+      id: 'keychain-pita',
+      name: 'Gantungan Kunci Pita',
+      basePrice: 25500,
+      category: 'aksesoris',
+      image: 'https://mzysiaxuxedpqvqjvtgc.supabase.co/storage/v1/object/public/product-images/keychain-pita-kuning.png'
+    },
+    {
+      id: 'pouch-serut',
+      name: 'Pouch Serut',
+      basePrice: 45000,
+      category: 'tas-rajut',
+      image: 'https://mzysiaxuxedpqvqjvtgc.supabase.co/storage/v1/object/public/product-images/pouch-mini.jpg'
+    },
+    {
+      id: 'hairband',
+      name: 'Hairband',
+      basePrice: 30000,
+      category: 'aksesoris',
+      image: 'https://mzysiaxuxedpqvqjvtgc.supabase.co/storage/v1/object/public/product-images/hairband-bunga-matahari.jpeg'
+    }
   ];
 
   const colorPalette = [
@@ -28,8 +54,8 @@ export default function CustomOrderModal({ isOpen, onClose, onAddToCart, showToa
     { name: 'Charcoal Grey', hex: '#7A8484' }
   ];
 
-  const currentOption = productOptions.find((p) => p.id === productType);
-  const totalPrice = (currentOption?.basePrice || 25000) + (giftBox ? 15000 : 0);
+  const currentOption = productOptions.find((p) => p.id === productType) || productOptions[0];
+  const totalPrice = (currentOption?.basePrice || 20000) + (giftBox ? 15000 : 0);
 
   const handleSubmit = (e) => {
     e.preventDefault();
@@ -37,8 +63,8 @@ export default function CustomOrderModal({ isOpen, onClose, onAddToCart, showToa
       id: `custom-${Date.now()}`,
       name: `Custom ${currentOption.name} (${initialText ? 'Inisial: ' + initialText.toUpperCase() : 'Spesial'})`,
       price: totalPrice,
-      image: '/images/tulip-keychain.jpg',
-      category: 'aksesoris',
+      image: currentOption.image,
+      category: currentOption.category,
       selectedColor: {
         name: `Warna 1: ${selectedColor1}, Warna 2: ${selectedColor2}`,
         hex: selectedColor1
@@ -61,7 +87,7 @@ export default function CustomOrderModal({ isOpen, onClose, onAddToCart, showToa
 
   const formatRupiah = (val) => 'Rp ' + Number(val).toLocaleString('id-ID');
 
-  return (
+  return createPortal(
     <div className="modal-backdrop" onClick={onClose}>
       <div className="custom-order-modal" onClick={(e) => e.stopPropagation()}>
         <div className="modal-header">
@@ -69,14 +95,14 @@ export default function CustomOrderModal({ isOpen, onClose, onAddToCart, showToa
             <Sparkles size={22} color="#FF86C1" />
             <h3>Buat Pesanan Custom Sendiri ♡</h3>
           </div>
-          <button className="modal-close-btn" onClick={onClose}>
+          <button type="button" className="modal-close-btn" onClick={onClose}>
             <X size={20} />
           </button>
         </div>
 
         <form onSubmit={handleSubmit} className="custom-modal-body">
           <p className="modal-intro">
-            Rancang aksesoris rajutan impianmu! Tim pengrajin Knitty Craft di Palembang akan merajutnya khusus sesuai pilihan warna, inisial nama, dan desainmu.
+            Rancang aksesoris rajutan impianmu! Tim pengrajin Knot &amp; Bloom di Palembang akan merajutnya khusus sesuai pilihan warna, inisial nama, dan desainmu.
           </p>
 
           {/* 1. Pilih Jenis Produk */}
@@ -194,6 +220,7 @@ export default function CustomOrderModal({ isOpen, onClose, onAddToCart, showToa
           </div>
         </form>
       </div>
-    </div>
+    </div>,
+    document.body
   );
 }
