@@ -28,8 +28,11 @@ export const parseRouteFromPath = (rawPathname = '/') => {
   if (lower === '/checkout') {
     return { view: 'checkout', productParam: null, orderParam: null, legacyRedirect: null };
   }
-  if (lower === '/lacak-pesanan' || lower === '/pesanan' || lower === '/akun') {
+  if (lower === '/lacak-pesanan' || lower === '/pesanan') {
     return { view: 'account', productParam: null, orderParam: null, legacyRedirect: null };
+  }
+  if (lower === '/akun' || lower === '/profil' || lower === '/profile') {
+    return { view: 'account-profile', productParam: null, orderParam: null, legacyRedirect: null };
   }
   if (lower.startsWith('/pesanan/')) {
     const orderId = decodeURIComponent(cleanPath.slice('/pesanan/'.length)).trim();
@@ -68,6 +71,8 @@ export const viewToPath = (view, { product = null, productParam = null, orderId 
       return '/checkout';
     case 'account':
       return orderId ? `/pesanan/${encodeURIComponent(orderId)}` : '/lacak-pesanan';
+    case 'account-profile':
+      return '/akun';
     case 'account-wishlist':
       return '/wishlist';
     case 'account-chat':
@@ -99,7 +104,9 @@ export const getPageBackBarTitle = (view, { orderParam = null } = {}) => {
     case 'checkout':
       return 'Checkout & Pembayaran';
     case 'account':
-      return orderParam ? `Detail Pesanan #${orderParam}` : 'Pesanan Saya';
+      return orderParam ? `Detail Pesanan #${orderParam}` : 'Lacak Pesanan';
+    case 'account-profile':
+      return 'Profil Akun';
     case 'account-wishlist':
       return 'Wishlist Saya';
     case 'account-chat':

@@ -157,15 +157,15 @@ export default function Navbar({
             <button
               type="button"
               className={`action-icon-btn mobile-account-btn ${
-                currentView === 'account' || currentView === 'login' || currentView === 'admin' ? 'active' : ''
+                currentView === 'account-profile' || currentView === 'login' || currentView === 'admin' ? 'active' : ''
               }`}
               onClick={() =>
                 handleNavClick(
-                  currentUser ? (currentUser.role === 'admin' ? 'admin' : 'account') : 'login'
+                  currentUser ? (currentUser.role === 'admin' ? 'admin' : 'account-profile') : 'login'
                 )
               }
-              title={currentUser ? `Akun: ${currentUser.name}` : 'Masuk / Daftar'}
-              aria-label={currentUser ? 'Akun Saya' : 'Masuk atau Daftar'}
+              title={currentUser ? `Profil: ${currentUser.name}` : 'Masuk / Daftar'}
+              aria-label={currentUser ? 'Profil Saya' : 'Masuk atau Daftar'}
             >
               <User size={20} />
               {currentUser && <span className="mobile-account-online-dot" />}
@@ -196,9 +196,9 @@ export default function Navbar({
                 <div style={{ display: 'flex', alignItems: 'center', gap: '6px' }}>
                   <button
                     type="button"
-                    className="user-pill-btn"
-                    onClick={() => handleNavClick(currentUser.role === 'admin' ? 'admin' : 'account')}
-                    title={`Akun: ${currentUser.name}`}
+                    className={`user-pill-btn ${currentView === 'account-profile' ? 'active' : ''}`}
+                    onClick={() => handleNavClick(currentUser.role === 'admin' ? 'admin' : 'account-profile')}
+                    title={`Profil: ${currentUser.name}`}
                   >
                     <div className="user-avatar-mini icon-avatar-circle">
                       <User size={15} color="#E63985" />
@@ -337,16 +337,29 @@ export default function Navbar({
               ))}
 
               {!isAdminUser && (
-                <li key="drawer-wishlist">
-                  <button
-                    type="button"
-                    className={`mobile-nav-link ${currentView === 'account-wishlist' ? 'active' : ''}`}
-                    onClick={() => handleNavClick('account-wishlist')}
-                  >
-                    <span>Wishlist</span>
-                    {wishlistCount > 0 && <span className="mobile-nav-badge">{wishlistCount}</span>}
-                  </button>
-                </li>
+                <>
+                  {currentUser && (
+                    <li key="drawer-profile">
+                      <button
+                        type="button"
+                        className={`mobile-nav-link ${currentView === 'account-profile' ? 'active' : ''}`}
+                        onClick={() => handleNavClick('account-profile')}
+                      >
+                        <span>Profil Saya</span>
+                      </button>
+                    </li>
+                  )}
+                  <li key="drawer-wishlist">
+                    <button
+                      type="button"
+                      className={`mobile-nav-link ${currentView === 'account-wishlist' ? 'active' : ''}`}
+                      onClick={() => handleNavClick('account-wishlist')}
+                    >
+                      <span>Wishlist</span>
+                      {wishlistCount > 0 && <span className="mobile-nav-badge">{wishlistCount}</span>}
+                    </button>
+                  </li>
+                </>
               )}
 
               {isAdminUser && (

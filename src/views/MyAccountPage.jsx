@@ -60,6 +60,7 @@ export default function MyAccountPage({
   onAddToCart,
   onToggleWishlist,
   activeTab = 'dashboard',
+  trackingOnly = false,
   showToast,
   onSwitchRole,
   currentUser = null,
@@ -458,8 +459,9 @@ export default function MyAccountPage({
 
   return (
     <div className="account-page-view container fade-in">
-      <div className="account-layout-grid">
-        {/* Left Sidebar Menu */}
+      <div className={`account-layout-grid ${trackingOnly ? 'tracking-only-grid' : ''}`}>
+        {/* Left Sidebar Menu (Hanya di halaman Profile/Akun, tidak di halaman Lacak Pesanan khusus) */}
+        {!trackingOnly && (
         <aside className="account-sidebar">
           {/* User Profile Header Card */}
           <div className="account-profile-card">
@@ -593,14 +595,15 @@ export default function MyAccountPage({
             </div>
           )}
         </aside>
+        )}
 
         {/* Right Main Content Panel */}
         <main className="account-main-content">
           {/* TAB: DASHBOARD & ORDERS */}
           {(currentTab === 'dashboard' || currentTab === 'orders') && (
             <div className="dashboard-tab-content fade-in">
-              {/* Quick stats cards (Hanya di mode list) */}
-              {trackingViewMode === 'list' && (
+              {/* Quick stats cards (Hanya di mode Profile, tidak di mode Lacak Pesanan khusus) */}
+              {!trackingOnly && trackingViewMode === 'list' && (
                 <div className="dashboard-stats-grid">
                   <div className="stat-summary-card">
                     <div
@@ -1088,9 +1091,11 @@ export default function MyAccountPage({
                 <div className="orders-section-card">
                   <div className="section-head-flex">
                     <div>
-                      <h3>Pesanan Saya ♡</h3>
+                      <h3>{trackingOnly ? 'Lacak Pesanan ♡' : 'Pesanan Saya ♡'}</h3>
                       <p className="meta-info-text">
-                        Daftar seluruh pesanan Anda diurutkan dari yang terbaru.
+                        {trackingOnly
+                          ? 'Pantau status pengerjaan, pembayaran, dan pengantaran pesanan Anda secara real-time.'
+                          : 'Daftar seluruh pesanan Anda diurutkan dari yang terbaru.'}
                       </p>
                     </div>
                     <div className="head-badge-right-group">
@@ -1496,8 +1501,8 @@ export default function MyAccountPage({
                 </div>
               )}
 
-              {/* Wishlist Preview below orders (Hanya di mode list) */}
-              {trackingViewMode === 'list' && (
+              {/* Wishlist Preview below orders (Hanya di mode Profile) */}
+              {!trackingOnly && trackingViewMode === 'list' && (
                 <div className="wishlist-section-card" style={{ marginTop: '28px' }}>
                   <div className="section-head-flex">
                     <h3>Wishlist Favorit Kamu</h3>

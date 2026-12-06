@@ -2356,6 +2356,17 @@
   gap: 32px;
 }
 
+.account-layout-grid.tracking-only-grid {
+  grid-template-columns: 1fr;
+  max-width: 960px;
+  margin: 0 auto;
+}
+
+.user-pill-btn.active {
+  border-color: #FF86C1;
+  background: #FFF6FA;
+}
+
 .account-profile-card {
   background: linear-gradient(135deg, #FFF0F6 0%, #FFF7EB 100%);
   border-radius: var(--radius-lg);

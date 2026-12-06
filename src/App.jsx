@@ -543,16 +543,16 @@ export default function App() {
 
   // ── PROTEKSI HALAMAN ─────────────────────────────────────────────────
   // Halaman yang butuh login
-  const PROTECTED_VIEWS = ['checkout', 'account', 'account-wishlist', 'account-chat'];
+  const PROTECTED_VIEWS = ['checkout', 'account', 'account-profile', 'account-wishlist', 'account-chat'];
   const ADMIN_ONLY_VIEWS = ['admin'];
 
   useEffect(() => {
     if (authLoading) return; // tunggu getSession selesai dicek
 
-    // Admin yang membuka /lacak-pesanan atau halaman Lacak Pesanan diarahkan ke Panel Admin
+    // Admin yang membuka /lacak-pesanan atau halaman Akun diarahkan ke Panel Admin
     if (
       currentUser?.role === 'admin' &&
-      (currentView === 'account' || window.location.pathname === '/lacak-pesanan')
+      (currentView === 'account' || currentView === 'account-profile' || window.location.pathname === '/lacak-pesanan')
     ) {
       setAdminStorePreview(false);
       navigateTo('admin', { replace: true });
@@ -1106,7 +1106,11 @@ export default function App() {
           />
         )}
 
-        {currentUser && (currentView === 'account' || currentView === 'account-wishlist' || currentView === 'account-chat') && (
+        {currentUser &&
+          (currentView === 'account' ||
+            currentView === 'account-profile' ||
+            currentView === 'account-wishlist' ||
+            currentView === 'account-chat') && (
           <MyAccountPage
             userOrders={orders}
             ordersError={ordersError}
@@ -1116,11 +1120,14 @@ export default function App() {
             onSelectProduct={handleSelectProduct}
             onAddToCart={handleAddToCart}
             onToggleWishlist={handleToggleWishlist}
+            trackingOnly={currentView === 'account'}
             activeTab={
               currentView === 'account-wishlist'
                 ? 'wishlist'
                 : currentView === 'account-chat'
                 ? 'chat'
+                : currentView === 'account-profile'
+                ? 'dashboard'
                 : 'orders'
             }
             showToast={showToast}
