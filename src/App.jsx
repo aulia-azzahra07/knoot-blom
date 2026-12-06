@@ -343,26 +343,52 @@ export default function App() {
     return () => { isMounted = false; };
   }, []);
 
-  // Muat seluruh produk (termasuk is_active = false & semua varian) khusus saat role admin aktif
+  // Muat seluruh produk (termasuk is_active = false & semua varian) khusus saat role admin aktif & segarkan diam-diam di latar belakang
   useEffect(() => {
     if (authLoading || userRole !== 'admin') {
       setAdminProducts([]);
       return;
     }
     let isMounted = true;
-    fetchAdminProducts()
-      .then((loaded) => {
+    let isFetchingProducts = false;
+
+    const loadAdminProducts = async ({ notifyOnError = false } = {}) => {
+      if (isFetchingProducts) return;
+      isFetchingProducts = true;
+      try {
+        const loaded = await fetchAdminProducts();
         if (isMounted && Array.isArray(loaded)) {
           setAdminProducts(loaded);
         }
-      })
-      .catch((err) => {
+      } catch (err) {
         console.error('[App] Gagal memuat katalog admin dari Supabase:', err);
-        if (isMounted) {
+        if (notifyOnError && isMounted) {
           showToast(`Gagal memuat katalog produk: ${err.message || 'Periksa RLS Supabase.'}`);
         }
-      });
-    return () => { isMounted = false; };
+      } finally {
+        isFetchingProducts = false;
+      }
+    };
+
+    const handleBackgroundSync = () => {
+      if (typeof document === 'undefined' || document.visibilityState === 'visible') {
+        loadAdminProducts({ notifyOnError: false });
+      }
+    };
+
+    loadAdminProducts({ notifyOnError: true });
+    const intervalId = setInterval(() => loadAdminProducts({ notifyOnError: false }), 15000);
+    window.addEventListener('focus', handleBackgroundSync);
+    window.addEventListener('online', handleBackgroundSync);
+    document.addEventListener('visibilitychange', handleBackgroundSync);
+
+    return () => {
+      isMounted = false;
+      clearInterval(intervalId);
+      window.removeEventListener('focus', handleBackgroundSync);
+      window.removeEventListener('online', handleBackgroundSync);
+      document.removeEventListener('visibilitychange', handleBackgroundSync);
+    };
   }, [authLoading, userRole]);
 
   // ── PESANAN (Hanya dimuat langsung dari Supabase untuk pengguna yang login) ──
@@ -377,7 +403,10 @@ export default function App() {
     }
 
     let isMounted = true;
+    let isFetchingOrders = false;
     const loadFreshOrders = async () => {
+      if (isFetchingOrders) return;
+      isFetchingOrders = true;
       try {
         const loaded = await fetchOrders();
         if (isMounted && Array.isArray(loaded)) {
@@ -389,6 +418,14 @@ export default function App() {
         if (isMounted) {
           setOrdersError(err?.message || 'Gagal memuat data pesanan dari server.');
         }
+      } finally {
+        isFetchingOrders = false;
+      }
+    };
+
+    const handleBackgroundOrderSync = () => {
+      if (typeof document === 'undefined' || document.visibilityState === 'visible') {
+        loadFreshOrders();
       }
     };
 
@@ -399,12 +436,18 @@ export default function App() {
         setOrdersError(null);
       }
     });
-    const intervalId = setInterval(loadFreshOrders, 4000); // poll tiap 4 detik
+    const intervalId = setInterval(loadFreshOrders, 4000); // poll otomatis di latar belakang tiap 4 detik
+    window.addEventListener('focus', handleBackgroundOrderSync);
+    window.addEventListener('online', handleBackgroundOrderSync);
+    document.addEventListener('visibilitychange', handleBackgroundOrderSync);
 
     return () => {
       isMounted = false;
       if (typeof unsubscribe === 'function') unsubscribe();
       clearInterval(intervalId);
+      window.removeEventListener('focus', handleBackgroundOrderSync);
+      window.removeEventListener('online', handleBackgroundOrderSync);
+      document.removeEventListener('visibilitychange', handleBackgroundOrderSync);
     };
   }, [authLoading, currentUser?.id]);
 
@@ -774,19 +817,24 @@ export default function App() {
       });
   };
 
-  // Manual Refresh Orders (Admin & Customer)
-  const handleRefreshOrders = async () => {
+  // Refresh Orders (Admin & Customer; mendukung mode silent di latar belakang)
+  const handleRefreshOrders = async (options) => {
+    const isSilent = options === true || options?.silent === true;
     try {
       const fresh = await fetchOrders();
       if (Array.isArray(fresh)) {
         setOrders(fresh);
         setOrdersError(null);
-        showToast(`✨ ${fresh.length} pesanan berhasil dimuat dari database.`);
+        if (!isSilent) {
+          showToast(`✨ ${fresh.length} pesanan berhasil dimuat dari database.`);
+        }
       }
     } catch (e) {
       console.error('[App] Gagal menyegarkan data pesanan:', e);
       setOrdersError(e?.message || 'Gagal menyegarkan data pesanan.');
-      showToast('Gagal menyegarkan data pesanan.');
+      if (!isSilent) {
+        showToast('Gagal menyegarkan data pesanan.');
+      }
     }
   };
 

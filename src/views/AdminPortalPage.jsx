@@ -169,10 +169,10 @@ export default function AdminPortalPage({
       const res = await checkQrisPaymentStatus(order.id);
       if (res.paid || res.paymentStatus === 'dibayar') {
         if (showToast) showToast(`✓ Pembayaran Midtrans pesanan #${order.id} telah lunas!`);
-        if (onRefreshOrders) await onRefreshOrders();
+        if (onRefreshOrders) await onRefreshOrders({ silent: true });
       } else {
         if (showToast) showToast(`Status pembayaran #${order.id}: ${res.transactionStatus || 'pending'}.`);
-        if (onRefreshOrders) await onRefreshOrders();
+        if (onRefreshOrders) await onRefreshOrders({ silent: true });
       }
     } catch (err) {
       if (showToast) showToast(`❌ ${err.message || 'Gagal cek status QRIS.'}`);
@@ -389,7 +389,7 @@ export default function AdminPortalPage({
                 </div>
               ) : (
                 <div className="admin-orders-compact-list">
-                  {orders.slice(0, 4).map((order) => (
+                  {orders.slice(0, 3).map((order) => (
                     <div key={order.id} className="admin-order-compact-card">
                       <div className="compact-order-header">
                         <div className="compact-id-date">
@@ -550,62 +550,6 @@ export default function AdminPortalPage({
               >
                 Dibatalkan ({cancelledOrders.length})
               </button>
-            </div>
-
-            {/* Realtime Supabase Indicator & Manual Refresh */}
-            <div style={{ display: 'flex', alignItems: 'center', gap: '8px', marginLeft: 'auto', flexWrap: 'wrap' }}>
-              <span
-                style={{
-                  display: 'inline-flex',
-                  alignItems: 'center',
-                  gap: '6px',
-                  fontSize: '12px',
-                  fontWeight: '600',
-                  color: '#059669',
-                  background: '#ECFDF5',
-                  border: '1px solid #A7F3D0',
-                  padding: '5px 10px',
-                  borderRadius: '20px'
-                }}
-                title="Tersinkronisasi otomatis secara realtime dengan database Supabase"
-              >
-                <span
-                  style={{
-                    width: '8px',
-                    height: '8px',
-                    borderRadius: '50%',
-                    backgroundColor: '#10B981',
-                    display: 'inline-block',
-                    boxShadow: '0 0 0 2px rgba(16, 185, 129, 0.25)'
-                  }}
-                />
-                Live Database
-              </span>
-
-              {onRefreshOrders && (
-                <button
-                  type="button"
-                  onClick={onRefreshOrders}
-                  className="btn-secondary"
-                  style={{
-                    padding: '6px 12px',
-                    fontSize: '12px',
-                    display: 'inline-flex',
-                    alignItems: 'center',
-                    gap: '6px',
-                    cursor: 'pointer',
-                    borderRadius: '8px',
-                    border: '1px solid #E5E7EB',
-                    background: '#FFFFFF',
-                    color: '#374151',
-                    fontWeight: '500'
-                  }}
-                  title="Segarkan data pesanan dari database"
-                >
-                  <RefreshCw size={13} />
-                  <span>Refresh</span>
-                </button>
-              )}
             </div>
           </div>
 
