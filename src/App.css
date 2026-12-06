@@ -3214,11 +3214,16 @@
   border: 1px solid var(--color-pink-border);
 }
 
+.stepper-track-stage {
+  position: relative;
+  width: 100%;
+}
+
 .stepper-track-bg {
   position: absolute;
-  top: 72px;
-  left: 8%;
-  right: 8%;
+  top: 36px;
+  left: 12.5%;
+  right: 12.5%;
   height: 6px;
   background: #F3EAE2;
   border-radius: 999px;
@@ -3238,7 +3243,7 @@
   grid-template-columns: repeat(4, 1fr);
   position: relative;
   z-index: 2;
-  gap: 8px;
+  gap: 12px;
 }
 
 .stepper-node-col {
@@ -3247,19 +3252,20 @@
   align-items: center;
   text-align: center;
   cursor: pointer;
-  padding: 8px 6px;
-  border-radius: var(--radius-md);
-  transition: transform 0.25s ease, background-color 0.25s ease;
+  padding: 16px 10px 14px;
+  border-radius: 16px;
+  border: 1px solid transparent;
+  transition: transform 0.25s ease, background-color 0.25s ease, border-color 0.25s ease;
   user-select: none;
 }
 
 .stepper-node-col:hover {
-  transform: translateY(-3px);
+  transform: translateY(-2px);
   background-color: rgba(255, 134, 193, 0.05);
 }
 
 .stepper-node-col.step-selected-highlight {
-  background-color: rgba(255, 134, 193, 0.1);
+  background-color: rgba(255, 134, 193, 0.08);
   border: 1px dashed var(--color-pink);
 }
 
@@ -3275,7 +3281,7 @@
   color: #9CA3AF;
   position: relative;
   transition: all 0.3s cubic-bezier(0.34, 1.56, 0.64, 1);
-  margin-bottom: 12px;
+  margin-bottom: 14px;
 }
 
 .step-completed .stepper-icon-bubble {
@@ -3289,8 +3295,8 @@
   background: var(--color-pink);
   border-color: #FFFFFF;
   color: #FFFFFF;
-  transform: scale(1.15);
-  box-shadow: 0 0 0 5px rgba(255, 134, 193, 0.35);
+  transform: scale(1.08);
+  box-shadow: 0 0 0 4px rgba(255, 134, 193, 0.28);
 }
 
 .stepper-pulse-ring {

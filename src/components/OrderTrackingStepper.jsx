@@ -269,57 +269,59 @@ export default function OrderTrackingStepper({
               <span>Klik salah satu tahap untuk melihat detail pengerjaan & pengantaran</span>
             </div>
 
-            <div className="stepper-track-bg">
-              <div
-                className="stepper-track-fill"
-                style={{ width: `${progressPercent}%` }}
-              />
-            </div>
+            <div className="stepper-track-stage">
+              <div className="stepper-track-bg">
+                <div
+                  className="stepper-track-fill"
+                  style={{ width: `${progressPercent}%` }}
+                />
+              </div>
 
-            <div className="stepper-steps-wrapper">
-              {steps.map((step, index) => {
-                const isCompleted = index < effectiveActiveIndex;
-                const isCurrent = index === effectiveActiveIndex;
-                const isSelected = index === selectedStepIndex;
-                const StepIcon = step.icon;
+              <div className="stepper-steps-wrapper">
+                {steps.map((step, index) => {
+                  const isCompleted = index < effectiveActiveIndex;
+                  const isCurrent = index === effectiveActiveIndex;
+                  const isSelected = index === selectedStepIndex;
+                  const StepIcon = step.icon;
 
-                return (
-                  <div
-                    key={step.key}
-                    role="button"
-                    tabIndex={0}
-                    onClick={() => setUserSelectedStep(index)}
-                    onKeyDown={(e) => {
-                      if (e.key === 'Enter' || e.key === ' ') setUserSelectedStep(index);
-                    }}
-                    className={`stepper-node-col ${
-                      isCompleted ? 'step-completed' : isCurrent ? 'step-active' : 'step-upcoming'
-                    } ${isSelected ? 'step-selected-highlight' : ''}`}
-                    title={`Klik untuk melihat detail: ${step.title}`}
-                  >
-                    <div className="stepper-icon-bubble">
-                      {isCompleted ? (
-                        <CheckCircle2 size={19} className="icon-complete-check" />
-                      ) : (
-                        <StepIcon size={19} />
-                      )}
-                      {isCurrent && <span className="stepper-pulse-ring" />}
+                  return (
+                    <div
+                      key={step.key}
+                      role="button"
+                      tabIndex={0}
+                      onClick={() => setUserSelectedStep(index)}
+                      onKeyDown={(e) => {
+                        if (e.key === 'Enter' || e.key === ' ') setUserSelectedStep(index);
+                      }}
+                      className={`stepper-node-col ${
+                        isCompleted ? 'step-completed' : isCurrent ? 'step-active' : 'step-upcoming'
+                      } ${isSelected ? 'step-selected-highlight' : ''}`}
+                      title={`Klik untuk melihat detail: ${step.title}`}
+                    >
+                      <div className="stepper-icon-bubble">
+                        {isCompleted ? (
+                          <CheckCircle2 size={19} className="icon-complete-check" />
+                        ) : (
+                          <StepIcon size={19} />
+                        )}
+                        {isCurrent && <span className="stepper-pulse-ring" />}
+                      </div>
+
+                      <div className="stepper-text-col">
+                        <span className="stepper-step-number">Tahap {index + 1}</span>
+                        <strong className="stepper-step-title">{step.shortTitle}</strong>
+                        <span className="stepper-step-badge-mini">
+                          {isCompleted
+                            ? '✓ Selesai'
+                            : isCurrent
+                            ? '⚡ Sedang Berjalan'
+                            : '⏳ Antrean'}
+                        </span>
+                      </div>
                     </div>
-
-                    <div className="stepper-text-col">
-                      <span className="stepper-step-number">Tahap {index + 1}</span>
-                      <strong className="stepper-step-title">{step.shortTitle}</strong>
-                      <span className="stepper-step-badge-mini">
-                        {isCompleted
-                          ? '✓ Selesai'
-                          : isCurrent
-                          ? '⚡ Sedang Berjalan'
-                          : '⏳ Antrean'}
-                      </span>
-                    </div>
-                  </div>
-                );
-              })}
+                  );
+                })}
+              </div>
             </div>
           </div>
 
