@@ -463,123 +463,117 @@ export default function MyAccountPage({
         {/* Left Sidebar Menu (Hanya di halaman Profile/Akun, tidak di halaman Lacak Pesanan khusus) */}
         {!trackingOnly && (
         <aside className="account-sidebar">
-          {/* User Profile Header Card */}
-          <div className="account-profile-card">
-            <div className="profile-avatar-wrap icon-avatar-circle">
-              <User size={38} color="#E63985" />
-            </div>
-            <div className="profile-text-wrap">
-              <h3 className="profile-name">{userName}</h3>
-              <span className="profile-email">{userEmail}</span>
-              <div className="profile-badge">
-                <Sparkles size={13} color="#E63985" />
-                <span>{currentUser?.role === 'admin' ? 'Admin Toko' : 'Anggota Knot & Bloom'}</span>
+          <div className="account-sidebar-card">
+            {/* User Profile Header Card */}
+            <div className="account-profile-card">
+              <div className="profile-avatar-wrap icon-avatar-circle">
+                <User size={30} color="#E63985" />
+              </div>
+              <div className="profile-text-wrap">
+                <h3 className="profile-name">{userName}</h3>
+                <span className="profile-email">{userEmail}</span>
+                <div className="profile-badge">
+                  <Sparkles size={13} color="#E63985" />
+                  <span>{currentUser?.role === 'admin' ? 'Admin Toko' : 'Anggota Knot & Bloom'}</span>
+                </div>
               </div>
             </div>
+
+            {/* Nav List (Tanpa menu Pesanan Saya karena sudah dipisahkan ke Lacak Pesanan) */}
+            <ul className="account-nav-list">
+              <li>
+                <button
+                  type="button"
+                  className={`account-nav-item ${currentTab === 'dashboard' ? 'active' : ''}`}
+                  onClick={() => {
+                    setCurrentTab('dashboard');
+                    setTrackingViewMode('list');
+                  }}
+                >
+                  <User size={18} />
+                  <span>Dashboard Profil</span>
+                </button>
+              </li>
+              <li>
+                <button
+                  type="button"
+                  className={`account-nav-item ${currentTab === 'chat' ? 'active' : ''}`}
+                  onClick={() => {
+                    if (!currentUser) {
+                      const nav = onNavigate || _onNavigate;
+                      if (nav) nav('login');
+                      return;
+                    }
+                    setCurrentTab('chat');
+                    setTrackingViewMode('list');
+                  }}
+                >
+                  <MessageCircle size={18} />
+                  <span>Chat dengan Admin</span>
+                  {customerUnreadCount > 0 && (
+                    <span className="nav-count-chip" style={{ background: '#FF86C1', color: '#fff' }}>
+                      {customerUnreadCount}
+                    </span>
+                  )}
+                </button>
+              </li>
+              <li>
+                <button
+                  type="button"
+                  className={`account-nav-item ${currentTab === 'wishlist' ? 'active' : ''}`}
+                  onClick={() => {
+                    setCurrentTab('wishlist');
+                    setTrackingViewMode('list');
+                  }}
+                >
+                  <Heart size={18} />
+                  <span>Wishlist</span>
+                  <span className="nav-count-chip">{wishlistProducts.length}</span>
+                </button>
+              </li>
+              <li>
+                <button
+                  type="button"
+                  className={`account-nav-item ${currentTab === 'address' ? 'active' : ''}`}
+                  onClick={() => {
+                    setCurrentTab('address');
+                    setTrackingViewMode('list');
+                  }}
+                >
+                  <MapPin size={18} />
+                  <span>Alamat Tersimpan</span>
+                </button>
+              </li>
+              <li>
+                <button
+                  type="button"
+                  className={`account-nav-item ${currentTab === 'settings' ? 'active' : ''}`}
+                  onClick={() => {
+                    setCurrentTab('settings');
+                    setTrackingViewMode('list');
+                  }}
+                >
+                  <Settings size={18} />
+                  <span>Pengaturan Akun</span>
+                </button>
+              </li>
+            </ul>
+
+            {/* Logout Button */}
+            {onLogout && (
+              <div className="account-sidebar-footer">
+                <button
+                  type="button"
+                  className="btn-account-logout-sidebar"
+                  onClick={onLogout}
+                  title="Keluar dari akun"
+                >
+                  <LogOut size={16} />
+                  <span>Keluar Akun</span>
+                </button>
+              </div>
+            )}
           </div>
-
-          {/* Nav List */}
-          <ul className="account-nav-list">
-            <li>
-              <button
-                className={`account-nav-item ${currentTab === 'dashboard' ? 'active' : ''}`}
-                onClick={() => {
-                  setCurrentTab('dashboard');
-                  setTrackingViewMode('list');
-                }}
-              >
-                <User size={18} />
-                <span>Dashboard</span>
-              </button>
-            </li>
-            <li>
-              <button
-                className={`account-nav-item ${currentTab === 'orders' ? 'active' : ''}`}
-                onClick={() => {
-                  setCurrentTab('orders');
-                  setTrackingViewMode('list');
-                }}
-              >
-                <ShoppingBag size={18} />
-                <span>Pesanan Saya</span>
-                <span className="nav-count-chip">{activeOrdersPool.length}</span>
-              </button>
-            </li>
-            <li>
-              <button
-                className={`account-nav-item ${currentTab === 'chat' ? 'active' : ''}`}
-                onClick={() => {
-                  if (!currentUser) {
-                    const nav = onNavigate || _onNavigate;
-                    if (nav) nav('login');
-                    return;
-                  }
-                  setCurrentTab('chat');
-                  setTrackingViewMode('list');
-                }}
-              >
-                <MessageCircle size={18} />
-                <span>Chat dengan Admin</span>
-                {customerUnreadCount > 0 && (
-                  <span className="nav-count-chip" style={{ background: '#FF86C1', color: '#fff' }}>
-                    {customerUnreadCount}
-                  </span>
-                )}
-              </button>
-            </li>
-            <li>
-              <button
-                className={`account-nav-item ${currentTab === 'wishlist' ? 'active' : ''}`}
-                onClick={() => {
-                  setCurrentTab('wishlist');
-                  setTrackingViewMode('list');
-                }}
-              >
-                <Heart size={18} />
-                <span>Wishlist</span>
-                <span className="nav-count-chip">{wishlistProducts.length}</span>
-              </button>
-            </li>
-            <li>
-              <button
-                className={`account-nav-item ${currentTab === 'address' ? 'active' : ''}`}
-                onClick={() => {
-                  setCurrentTab('address');
-                  setTrackingViewMode('list');
-                }}
-              >
-                <MapPin size={18} />
-                <span>Alamat Tersimpan</span>
-              </button>
-            </li>
-            <li>
-              <button
-                className={`account-nav-item ${currentTab === 'settings' ? 'active' : ''}`}
-                onClick={() => {
-                  setCurrentTab('settings');
-                  setTrackingViewMode('list');
-                }}
-              >
-                <Settings size={18} />
-                <span>Pengaturan Akun</span>
-              </button>
-            </li>
-          </ul>
-
-          {/* Logout Button */}
-          {onLogout && (
-            <div style={{ marginTop: '14px' }}>
-              <button
-                type="button"
-                className="btn-account-logout-sidebar"
-                onClick={onLogout}
-                title="Keluar dari akun"
-              >
-                <LogOut size={16} />
-                <span>Keluar Akun</span>
-              </button>
-            </div>
-          )}
 
           {/* Quick Switch to Admin Mode Card */}
           {currentUser?.role === 'admin' && onSwitchRole && (
@@ -587,6 +581,7 @@ export default function MyAccountPage({
               <div className="admin-cta-badge">👑 Akses Khusus Admin</div>
               <p>Kelola pesanan pelanggan dan pantau proses pengiriman toko.</p>
               <button
+                type="button"
                 className="btn-switch-admin-cta"
                 onClick={() => onSwitchRole('admin')}
               >
@@ -599,52 +594,9 @@ export default function MyAccountPage({
 
         {/* Right Main Content Panel */}
         <main className="account-main-content">
-          {/* TAB: DASHBOARD & ORDERS */}
-          {(currentTab === 'dashboard' || currentTab === 'orders') && (
+          {/* HALAMAN KHUSUS LACAK PESANAN (trackingOnly = true) */}
+          {trackingOnly && (
             <div className="dashboard-tab-content fade-in">
-              {/* Quick stats cards (Hanya di mode Profile, tidak di mode Lacak Pesanan khusus) */}
-              {!trackingOnly && trackingViewMode === 'list' && (
-                <div className="dashboard-stats-grid">
-                  <div className="stat-summary-card">
-                    <div
-                      className="stat-icon-wrap"
-                      style={{ backgroundColor: '#FFE6F1', color: '#E63985' }}
-                    >
-                      <ShoppingBag size={22} />
-                    </div>
-                    <div>
-                      <span className="stat-label">Total Pesanan Saya</span>
-                      <h3 className="stat-value">{nonCancelledOrders.length} Pesanan</h3>
-                    </div>
-                  </div>
-
-                  <div className="stat-summary-card">
-                    <div
-                      className="stat-icon-wrap"
-                      style={{ backgroundColor: '#EBF7FF', color: '#0284C7' }}
-                    >
-                      <Clock size={22} />
-                    </div>
-                    <div>
-                      <span className="stat-label">Dalam Proses</span>
-                      <h3 className="stat-value">{activeOrdersCount} Pesanan</h3>
-                    </div>
-                  </div>
-
-                  <div className="stat-summary-card">
-                    <div
-                      className="stat-icon-wrap"
-                      style={{ backgroundColor: '#E8FBF2', color: '#059669' }}
-                    >
-                      <CheckCircle size={22} />
-                    </div>
-                    <div>
-                      <span className="stat-label">Selesai Diantar</span>
-                      <h3 className="stat-value">{completedOrdersCount} Pesanan</h3>
-                    </div>
-                  </div>
-                </div>
-              )}
 
               {/* ========================================================
                   HALAMAN 2: DETAIL TRACKING PESANAN
@@ -1501,40 +1453,161 @@ export default function MyAccountPage({
                 </div>
               )}
 
-              {/* Wishlist Preview below orders (Hanya di mode Profile) */}
-              {!trackingOnly && trackingViewMode === 'list' && (
-                <div className="wishlist-section-card" style={{ marginTop: '28px' }}>
-                  <div className="section-head-flex">
-                    <h3>Wishlist Favorit Kamu</h3>
-                    <button
-                      className="view-all-link-btn"
-                      onClick={() => setCurrentTab('wishlist')}
-                    >
-                      <span>Lihat Semua ({wishlistProducts.length})</span>
-                      <ChevronRight size={16} />
-                    </button>
-                  </div>
+              {/* Preview Daftar Pesanan ditutup pada mode Profile karena sudah ada halaman Lacak Pesanan */}
+              {!trackingOnly && (
+                <></>
+              )}
+            </div>
+          )}
 
-                  {wishlistProducts.length === 0 ? (
-                    <div className="empty-box-inline">
-                      <p>Belum ada produk favorit di wishlist kamu.</p>
-                    </div>
-                  ) : (
-                    <div className="wishlist-preview-grid">
-                      {wishlistProducts.slice(0, 3).map((product) => (
-                        <ProductCard
-                          key={product.id}
-                          product={product}
-                          onSelectProduct={onSelectProduct}
-                          onAddToCart={onAddToCart}
-                          isWishlisted={true}
-                          onToggleWishlist={onToggleWishlist}
-                        />
-                      ))}
-                    </div>
+          {/* TAB: PROFILE DASHBOARD (Hanya di halaman Profile /akun, tanpa daftar Pesanan Saya) */}
+          {!trackingOnly && currentTab === 'dashboard' && (
+            <div className="dashboard-tab-content fade-in">
+              {/* Ringkasan Statistik Profil */}
+              <div className="dashboard-stats-grid">
+                <div className="stat-summary-card">
+                  <div
+                    className="stat-icon-wrap"
+                    style={{ backgroundColor: '#FFE6F1', color: '#E63985' }}
+                  >
+                    <ShoppingBag size={22} />
+                  </div>
+                  <div>
+                    <span className="stat-label">Total Pesanan</span>
+                    <h3 className="stat-value">{nonCancelledOrders.length} Pesanan</h3>
+                  </div>
+                </div>
+
+                <div className="stat-summary-card">
+                  <div
+                    className="stat-icon-wrap"
+                    style={{ backgroundColor: '#EBF7FF', color: '#0284C7' }}
+                  >
+                    <Clock size={22} />
+                  </div>
+                  <div>
+                    <span className="stat-label">Pesanan Aktif</span>
+                    <h3 className="stat-value">{activeOrdersCount} Pesanan</h3>
+                  </div>
+                </div>
+
+                <div className="stat-summary-card">
+                  <div
+                    className="stat-icon-wrap"
+                    style={{ backgroundColor: '#FFF1F5', color: '#E11D48' }}
+                  >
+                    <Heart size={22} />
+                  </div>
+                  <div>
+                    <span className="stat-label">Wishlist Tersimpan</span>
+                    <h3 className="stat-value">{wishlistProducts.length} Produk</h3>
+                  </div>
+                </div>
+              </div>
+
+              {/* Informasi Akun Ringkas */}
+              <div className="profile-overview-card">
+                <div className="section-head-flex">
+                  <div>
+                    <h3>Informasi Profil Saya</h3>
+                    <p className="meta-info-text">
+                      Data akun yang otomatis dipakai saat checkout dan pengiriman pesanan.
+                    </p>
+                  </div>
+                  {(onNavigate || _onNavigate) && (
+                    <button
+                      type="button"
+                      className="btn-outline-pink btn-sm"
+                      onClick={() => (onNavigate || _onNavigate)('account')}
+                    >
+                      <span>Lacak Pesanan →</span>
+                    </button>
                   )}
                 </div>
-              )}
+
+                <div className="profile-info-grid">
+                  <div className="profile-info-item">
+                    <span className="profile-info-label">Nama Lengkap</span>
+                    <strong className="profile-info-val">{userName || '-'}</strong>
+                  </div>
+                  <div className="profile-info-item">
+                    <span className="profile-info-label">Email Terdaftar</span>
+                    <strong className="profile-info-val">{userEmail || '-'}</strong>
+                  </div>
+                  <div className="profile-info-item">
+                    <span className="profile-info-label">Nomor WhatsApp</span>
+                    <strong className="profile-info-val">{currentUser?.phone || 'Belum diatur'}</strong>
+                  </div>
+                  <div className="profile-info-item">
+                    <span className="profile-info-label">Alamat Pengiriman Utama</span>
+                    <strong className="profile-info-val">{currentUser?.address || 'Belum diatur'}</strong>
+                  </div>
+                </div>
+
+                <div className="profile-quick-actions">
+                  <button
+                    type="button"
+                    className="profile-shortcut-pill"
+                    onClick={() => setCurrentTab('address')}
+                  >
+                    <MapPin size={14} />
+                    <span>Lihat Alamat Tersimpan</span>
+                  </button>
+                  <button
+                    type="button"
+                    className="profile-shortcut-pill"
+                    onClick={() => setCurrentTab('settings')}
+                  >
+                    <Settings size={14} />
+                    <span>Pengaturan Akun</span>
+                  </button>
+                  <button
+                    type="button"
+                    className="profile-shortcut-pill"
+                    onClick={() => setCurrentTab('chat')}
+                  >
+                    <MessageCircle size={14} />
+                    <span>Chat Studio Admin</span>
+                  </button>
+                </div>
+              </div>
+
+              {/* Wishlist Preview below Profile Overview */}
+              <div className="wishlist-section-card" style={{ marginTop: '24px' }}>
+                <div className="section-head-flex">
+                  <div>
+                    <h3>Wishlist Favorit Kamu</h3>
+                    <p className="meta-info-text">Koleksi rajutan favorit yang kamu simpan.</p>
+                  </div>
+                  <button
+                    type="button"
+                    className="view-all-link-btn"
+                    onClick={() => setCurrentTab('wishlist')}
+                  >
+                    <span>Lihat Semua ({wishlistProducts.length})</span>
+                    <ChevronRight size={16} />
+                  </button>
+                </div>
+
+                {wishlistProducts.length === 0 ? (
+                  <div className="empty-box-inline">
+                    <p>Belum ada produk favorit di wishlist kamu.</p>
+                  </div>
+                ) : (
+                  <div className="wishlist-preview-grid">
+                    {wishlistProducts.slice(0, 3).map((product) => (
+                      <ProductCard
+                        key={product.id}
+                        product={product}
+                        onSelectProduct={onSelectProduct}
+                        onAddToCart={onAddToCart}
+                        isWishlisted={true}
+                        onToggleWishlist={onToggleWishlist}
+                      />
+                    ))}
+                  </div>
+                )}
+              </div>
             </div>
           )}
 
@@ -1577,31 +1650,44 @@ export default function MyAccountPage({
           )}
 
           {/* TAB: ADDRESS */}
-          {currentTab === 'address' && (
+          {!trackingOnly && currentTab === 'address' && (
             <div className="address-tab-content fade-in">
-              {currentUser?.address ? (
-                <div className="saved-address-card">
+              <div className="saved-address-card">
+                <div className="section-head-flex">
+                  <div>
+                    <h3>Alamat Tersimpan</h3>
+                    <p className="meta-info-text">Alamat utama yang otomatis digunakan saat checkout.</p>
+                  </div>
                   <span className="address-badge-main">Alamat Utama</span>
-                  <h4>{userName || 'Alamat Pengiriman'}</h4>
-                  <p>{currentUser.address}</p>
-                  {currentUser.phone && (
-                    <span className="address-phone-txt">Nomor HP: {currentUser.phone}</span>
-                  )}
                 </div>
-              ) : (
-                <div className="saved-address-card">
-                  <h4>Belum Ada Alamat Tersimpan</h4>
-                  <p>Alamat pengiriman dapat diisi saat kamu melakukan checkout pesanan.</p>
-                </div>
-              )}
+                {currentUser?.address ? (
+                  <>
+                    <h4>{userName || 'Alamat Pengiriman'}</h4>
+                    <p>{currentUser.address}</p>
+                    {currentUser.phone && (
+                      <span className="address-phone-txt">Nomor WhatsApp: {currentUser.phone}</span>
+                    )}
+                  </>
+                ) : (
+                  <>
+                    <h4>Belum Ada Alamat Tersimpan</h4>
+                    <p>Alamat pengiriman dapat diisi saat kamu melakukan checkout pesanan.</p>
+                  </>
+                )}
+              </div>
             </div>
           )}
 
           {/* TAB: SETTINGS */}
-          {currentTab === 'settings' && (
+          {!trackingOnly && currentTab === 'settings' && (
             <div className="settings-tab-content fade-in">
               <div className="settings-form-box">
-                <h4>Informasi Profil & Akun</h4>
+                <div className="section-head-flex">
+                  <div>
+                    <h3>Informasi Profil &amp; Akun</h3>
+                    <p className="meta-info-text">Rincian identitas akun Knot &amp; Bloom milikmu.</p>
+                  </div>
+                </div>
                 <div className="input-group">
                   <label>Nama Lengkap</label>
                   <input type="text" value={userName} readOnly />
@@ -1619,7 +1705,7 @@ export default function MyAccountPage({
           )}
 
           {/* TAB: CHAT ADMIN TOKO */}
-          {currentTab === 'chat' && (
+          {!trackingOnly && currentTab === 'chat' && (
             <div className="account-chat-tab-content fade-in">
               <CustomerAdminChat
                 currentUser={currentUser}
