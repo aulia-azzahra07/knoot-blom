@@ -11217,14 +11217,34 @@
 }
 
 .midtrans-channel-icon-box {
-  width: 44px;
-  height: 44px;
-  border-radius: 12px;
-  border: 1px solid transparent;
+  width: 84px;
+  height: 42px;
+  border-radius: 10px;
+  border: 1px solid #EFE4EA;
+  background: #FFFFFF;
+  padding: 6px 10px;
   display: inline-flex;
   align-items: center;
   justify-content: center;
   flex-shrink: 0;
+}
+
+.midtrans-channel-icon-box.cod-logo-badge {
+  background: #DCFCE7;
+  border-color: #BBF7D0;
+  gap: 5px;
+  font-size: 0.78rem;
+  font-weight: 800;
+  color: #15803D;
+}
+
+.payment-brand-logo-img {
+  max-width: 100%;
+  max-height: 26px;
+  width: auto;
+  height: auto;
+  object-fit: contain;
+  display: block;
 }
 
 .midtrans-channel-text {

@@ -31,57 +31,33 @@ function renderCategoryIcon(category) {
   return <QrCode size={16} color="#E63985" />;
 }
 
+const PAYMENT_LOGO_MAP = {
+  qris: { src: '/images/payments/qris-icon.svg', alt: 'Logo QRIS Resmi' },
+  gopay: { src: '/images/payments/gopay-icon.svg', alt: 'Logo GoPay Resmi' },
+  shopeepay: { src: '/images/payments/shopeepay.png', alt: 'Logo ShopeePay Resmi' }
+};
+
 function renderChannelLogoIcon(channelId) {
-  if (channelId === 'gopay') {
-    return (
-      <div
-        className="midtrans-channel-icon-box"
-        style={{ backgroundColor: '#E0F7FC', borderColor: '#B2EBF9' }}
-        aria-hidden="true"
-      >
-        <svg width="24" height="24" viewBox="0 0 24 24" fill="none">
-          <circle cx="12" cy="12" r="10" fill="#00AED6" />
-          <path d="M8.5 12.2C8.5 9.9 10.2 8.2 12.4 8.2C14.1 8.2 15.4 9.2 15.8 10.7H13.5C13.2 10.1 12.8 9.8 12.3 9.8C11.1 9.8 10.3 10.8 10.3 12.2C10.3 13.6 11.1 14.6 12.3 14.6C13.2 14.6 13.9 14.1 14.1 13.2H12.3V11.8H16C16.1 14.6 14.6 16.3 12.3 16.3C10.1 16.3 8.5 14.6 8.5 12.2Z" fill="#FFFFFF" />
-        </svg>
-      </div>
-    );
-  }
-
-  if (channelId === 'shopeepay') {
-    return (
-      <div
-        className="midtrans-channel-icon-box"
-        style={{ backgroundColor: '#FFF0ED', borderColor: '#FFD6CE' }}
-        aria-hidden="true"
-      >
-        <svg width="24" height="24" viewBox="0 0 24 24" fill="none">
-          <path d="M8.5 8V7C8.5 5.07 10.07 3.5 12 3.5C13.93 3.5 15.5 5.07 15.5 7V8" stroke="#EE4D2D" strokeWidth="1.9" strokeLinecap="round" />
-          <rect x="4.5" y="7.5" width="15" height="13" rx="3.2" fill="#EE4D2D" />
-          <path d="M14.2 11.2C14.2 10.6 13.3 10.2 12 10.2C10.8 10.2 9.9 10.7 9.9 11.5C9.9 12.2 10.6 12.5 12 12.8C13.4 13.1 14.3 13.5 14.3 14.5C14.3 15.5 13.3 16.2 11.9 16.2C10.6 16.2 9.6 15.7 9.5 14.8" stroke="#FFFFFF" strokeWidth="1.7" strokeLinecap="round" />
-        </svg>
-      </div>
-    );
-  }
-
   if (channelId === 'cod') {
     return (
       <div
-        className="midtrans-channel-icon-box"
-        style={{ backgroundColor: '#DCFCE7', borderColor: '#BBF7D0' }}
+        className="midtrans-channel-icon-box cod-logo-badge"
         aria-hidden="true"
       >
-        <Banknote size={22} color="#15803D" />
+        <Banknote size={18} color="#15803D" />
+        <span>COD</span>
       </div>
     );
   }
 
+  const brand = PAYMENT_LOGO_MAP[channelId] || PAYMENT_LOGO_MAP.qris;
   return (
-    <div
-      className="midtrans-channel-icon-box"
-      style={{ backgroundColor: '#FFE8F3', borderColor: '#FFC9E2' }}
-      aria-hidden="true"
-    >
-      <QrCode size={22} color="#E63985" />
+    <div className="midtrans-channel-icon-box brand-logo-badge" aria-hidden="true">
+      <img
+        src={brand.src}
+        alt={brand.alt}
+        className="payment-brand-logo-img"
+      />
     </div>
   );
 }
