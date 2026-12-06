@@ -896,31 +896,6 @@ export default function MyAccountPage({
                             </div>
                           )}
                         </div>
-
-                        <div className="contact-store-help-card">
-                          <MessageCircle size={20} color="#FF86C1" />
-                          <div>
-                            <h6>Butuh bantuan tentang pesanan ini?</h6>
-                            <p>Tim perajin Knot & Bloom siap membantu menjawab pertanyaanmu seputar pesanan ini.</p>
-                            <button
-                              type="button"
-                              className="btn-chat-store-outline"
-                              onClick={() => {
-                                if (!currentUser) {
-                                  const nav = onNavigate || _onNavigate;
-                                  if (nav) nav('login');
-                                  return;
-                                }
-                                setSelectedOrderForChat(selectedTrackingOrder);
-                                setCurrentTab('chat');
-                                setTrackingViewMode('list');
-                              }}
-                            >
-                              <MessageCircle size={15} />
-                              <span>Tanya soal pesanan ini</span>
-                            </button>
-                          </div>
-                        </div>
                       </div>
                     </div>
 
