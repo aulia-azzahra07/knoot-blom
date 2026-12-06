@@ -23,14 +23,14 @@ export default function CustomOrderModal({ isOpen, onClose, onAddToCart, showToa
     {
       id: 'keychain-pita',
       name: 'Gantungan Kunci Pita',
-      basePrice: 25500,
+      basePrice: 20000,
       category: 'aksesoris',
       image: 'https://mzysiaxuxedpqvqjvtgc.supabase.co/storage/v1/object/public/product-images/keychain-pita-kuning.png'
     },
     {
       id: 'pouch-serut',
       name: 'Pouch Serut',
-      basePrice: 45000,
+      basePrice: 35000,
       category: 'tas-rajut',
       image: 'https://mzysiaxuxedpqvqjvtgc.supabase.co/storage/v1/object/public/product-images/pouch-mini.jpg'
     },
