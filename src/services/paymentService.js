@@ -16,45 +16,127 @@ function getApiBaseCandidates() {
   return candidates;
 }
 
+const FALLBACK_CHANNELS = [
+  {
+    id: 'qris',
+    label: 'QRIS Instan',
+    shortLabel: 'QRIS',
+    orderMethodLabel: 'QRIS',
+    category: 'qris',
+    badge: 'Instan & Otomatis',
+    description: 'Scan kode QR via GoPay, OVO, DANA, ShopeePay, LinkAja, atau Mobile Banking (BCA, BRI, Mandiri, BNI).',
+    paymentType: 'qris',
+    accentColor: '#E63985'
+  },
+  {
+    id: 'gopay',
+    label: 'GoPay',
+    shortLabel: 'GoPay',
+    orderMethodLabel: 'GoPay (Midtrans)',
+    category: 'ewallet',
+    badge: 'Instan',
+    description: 'Bayar dengan saldo GoPay melalui QR Code atau tautan aplikasi Gojek/GoPay.',
+    paymentType: 'gopay',
+    accentColor: '#00AED6'
+  },
+  {
+    id: 'shopeepay',
+    label: 'ShopeePay',
+    shortLabel: 'ShopeePay',
+    orderMethodLabel: 'ShopeePay (Midtrans)',
+    category: 'ewallet',
+    badge: 'Instan',
+    description: 'Lanjutkan konfirmasi pembayaran langsung di aplikasi Shopee / ShopeePay.',
+    paymentType: 'shopeepay',
+    accentColor: '#EE4D2D'
+  }
+];
+
+export const MIDTRANS_FALLBACK_DATA = {
+  provider: 'midtrans',
+  isSandbox: true,
+  channels: FALLBACK_CHANNELS,
+  groups: [
+    {
+      id: 'qris',
+      title: 'QRIS Instan',
+      subtitle: '1 kode QR untuk semua e-wallet & m-banking',
+      channels: FALLBACK_CHANNELS.filter((ch) => ch.category === 'qris')
+    },
+    {
+      id: 'ewallet',
+      title: 'E-Wallet Langsung',
+      subtitle: 'Hubungkan langsung ke aplikasi GoPay atau ShopeePay',
+      channels: FALLBACK_CHANNELS.filter((ch) => ch.category === 'ewallet')
+    }
+  ]
+};
+
+const sleep = (ms) => new Promise((resolve) => setTimeout(resolve, ms));
+
+const isTransientNetworkError = (err) => {
+  const msg = String(err?.message || '').toLowerCase();
+  return (
+    err?.name === 'TypeError' ||
+    msg.includes('fetch') ||
+    msg.includes('network') ||
+    msg.includes('err_network_changed') ||
+    msg.includes('failed')
+  );
+};
+
 export async function fetchApiJson(path, options = {}) {
   const candidates = getApiBaseCandidates();
+  const method = String(options?.method || 'GET').toUpperCase();
+  const maxRetriesPerCandidate = method === 'GET' ? 2 : 0;
   let lastError = null;
 
   for (let i = 0; i < candidates.length; i += 1) {
     const url = `${candidates[i]}${path}`;
-    try {
-      const response = await fetch(url, options);
-      const text = await response.text();
-      let data = {};
+
+    for (let attempt = 0; attempt <= maxRetriesPerCandidate; attempt += 1) {
       try {
-        data = text ? JSON.parse(text) : {};
-      } catch (_) {
-        data = { message: text || 'Respons server tidak valid.' };
-      }
+        const response = await fetch(url, options);
+        const text = await response.text();
+        let data = {};
+        try {
+          data = text ? JSON.parse(text) : {};
+        } catch (_) {
+          data = { message: text || 'Respons server tidak valid.' };
+        }
 
-      if ((response.status === 404 || response.status === 502 || response.status === 504) && i < candidates.length - 1) {
-        lastError = new Error(data.message || `Server backend tidak merespons (${response.status}).`);
-        continue;
-      }
+        if ((response.status === 502 || response.status === 503 || response.status === 504) && attempt < maxRetriesPerCandidate) {
+          lastError = new Error(data.message || `Server backend tidak merespons (${response.status}).`);
+          await sleep(450 * (attempt + 1));
+          continue;
+        }
 
-      if (!response.ok || data.success === false) {
-        const apiError = new Error(data.message || `Permintaan gagal (${response.status}).`);
-        apiError.status = response.status;
-        throw apiError;
-      }
+        if ((response.status === 404 || response.status === 502 || response.status === 504) && i < candidates.length - 1) {
+          lastError = new Error(data.message || `Server backend tidak merespons (${response.status}).`);
+          break;
+        }
 
-      return data;
-    } catch (err) {
-      lastError = err;
-      const isNetworkErr =
-        err?.name === 'TypeError' ||
-        String(err?.message || '').toLowerCase().includes('fetch') ||
-        String(err?.message || '').toLowerCase().includes('network');
-      if (isNetworkErr && i < candidates.length - 1) {
-        continue;
-      }
-      if (i === candidates.length - 1) {
-        throw err;
+        if (!response.ok || data.success === false) {
+          const apiError = new Error(data.message || `Permintaan gagal (${response.status}).`);
+          apiError.status = response.status;
+          throw apiError;
+        }
+
+        return data;
+      } catch (err) {
+        lastError = err;
+        const transient = isTransientNetworkError(err) && !err?.status;
+
+        if (transient && attempt < maxRetriesPerCandidate) {
+          await sleep(450 * (attempt + 1));
+          continue;
+        }
+        if (transient && i < candidates.length - 1) {
+          break;
+        }
+        if (i === candidates.length - 1) {
+          throw err;
+        }
       }
     }
   }
@@ -68,6 +150,7 @@ export async function fetchApiJson(path, options = {}) {
 export async function fetchMidtransPaymentMethods() {
   return fetchApiJson('/api/midtrans-methods', {
     method: 'GET',
+    cache: 'no-store',
     headers: { Accept: 'application/json' }
   });
 }

@@ -14,7 +14,11 @@ import {
 } from 'lucide-react';
 import confetti from 'canvas-confetti';
 import { createCashOrderDirectly, getLocalExpressApiBase } from '../services/orderService';
-import { createMidtransTransaction, fetchMidtransPaymentMethods } from '../services/paymentService';
+import {
+  MIDTRANS_FALLBACK_DATA,
+  createMidtransTransaction,
+  fetchMidtransPaymentMethods
+} from '../services/paymentService';
 import { fetchProductsByIds } from '../services/productService';
 import { getSafeProductImage, handleProductImageError } from '../utils/productImage';
 import { supabase } from '../lib/supabase';
@@ -171,7 +175,15 @@ export default function CheckoutPage({
       });
     } catch (err) {
       console.error('[Checkout] Gagal memuat metode pembayaran Midtrans:', err);
-      setMethodsError(err?.message || 'Gagal memuat opsi pembayaran online dari Midtrans.');
+      // Jika gagal akibat perubahan jaringan sesaat (ERR_NETWORK_CHANGED / Failed to fetch),
+      // tetap tampilkan opsi Midtrans standar agar pembeli tidak terblokir.
+      if (!err?.status) {
+        setPaymentChannels(MIDTRANS_FALLBACK_DATA.channels);
+        setPaymentGroups(MIDTRANS_FALLBACK_DATA.groups);
+        setMethodsError('Koneksi sempat berubah saat memuat dari server. Menampilkan opsi Midtrans standar.');
+      } else {
+        setMethodsError(err?.message || 'Gagal memuat opsi pembayaran online dari Midtrans.');
+      }
     } finally {
       setMethodsLoading(false);
     }
@@ -179,6 +191,13 @@ export default function CheckoutPage({
 
   useEffect(() => {
     loadMidtransMethods();
+    const handleOnline = () => {
+      loadMidtransMethods();
+    };
+    window.addEventListener('online', handleOnline);
+    return () => {
+      window.removeEventListener('online', handleOnline);
+    };
   }, [loadMidtransMethods]);
 
   const isCodSelected = selectedChannelId === 'cod';
